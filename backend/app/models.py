@@ -1,8 +1,9 @@
 import os
-from uuid import UUID, uuid4
 from datetime import datetime
+from uuid import UUID, uuid4
+
 from dotenv import load_dotenv
-from sqlalchemy import ForeignKey, UniqueConstraint, Enum, create_engine, func, DateTime
+from sqlalchemy import DateTime, Enum, ForeignKey, UniqueConstraint, create_engine, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 load_dotenv()
@@ -57,3 +58,10 @@ class Audit(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     business_id: Mapped[UUID] = mapped_column(ForeignKey("businesses.id"))
     action: Mapped[str]
+
+
+class AuthWindow(Base):
+    __tablename__ = "auth_windows"
+    client_key: Mapped[str] = mapped_column(unique=True)
+    minute: Mapped[int] = mapped_column(index=True)
+    hits: Mapped[int]
