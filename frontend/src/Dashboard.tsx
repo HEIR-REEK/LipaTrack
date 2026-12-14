@@ -67,6 +67,7 @@ export function Dashboard() {
                 <button onClick={() => navigate("/customers")}>
                   Customers
                 </button>
+                <button onClick={() => navigate("/debts")}>Debts</button>
                 <button onClick={() => navigate("/sales")}>
                   Sales history
                 </button>

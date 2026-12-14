@@ -183,3 +183,20 @@ class Debt(Owned):
     customer_id: Mapped[UUID] = mapped_column(ForeignKey("customers.id"), index=True)
     original_amount: Mapped[Decimal] = mapped_column(Numeric(30, 2))
     status: Mapped[str]
+
+
+class Payment(Owned):
+    __tablename__ = "payments"
+    __table_args__ = (
+        UniqueConstraint("business_id", "request_key"),
+        CheckConstraint("amount > 0"),
+        CheckConstraint("method IN ('CASH','MPESA')"),
+        CheckConstraint("verification IN ('MANUAL','PROVIDER_VERIFIED')"),
+    )
+    debt_id: Mapped[UUID] = mapped_column(ForeignKey("debts.id"), index=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(30, 2))
+    method: Mapped[str]
+    reference: Mapped[str | None]
+    verification: Mapped[str]
+    request_key: Mapped[str]

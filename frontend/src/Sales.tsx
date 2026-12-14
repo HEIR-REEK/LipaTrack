@@ -216,6 +216,7 @@ export function Sales({ page }: { page: string }) {
             <ArrowLeft size={18} /> Dashboard
           </Link>
           <Link to="/customers">Customers</Link>
+          <Link to="/debts">Debts</Link>
           <Link to="/sales">Sales history</Link>
           <Link to="/transaction">Add transaction</Link>
         </nav>
@@ -304,6 +305,7 @@ export function Sales({ page }: { page: string }) {
                 <div key={c.id}>
                   <div className="row">
                     <b>{c.name}</b>
+                    <Link to={"/customers/" + c.id}>Profile</Link>
                     <div>
                       {c.phone} {c.location}
                     </div>

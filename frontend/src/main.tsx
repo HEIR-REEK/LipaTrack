@@ -1,3 +1,4 @@
+import { Debts } from "./Debts";
 import { Sales } from "./Sales";
 import { Inventory } from "./Inventory";
 import { createRoot } from "react-dom/client";
@@ -8,6 +9,12 @@ import { Dashboard } from "./Dashboard";
 import "./style.css";
 function App() {
   const page = useLocation().pathname.slice(1);
+  if (
+    page === "debts" ||
+    page.startsWith("debts/") ||
+    page.startsWith("customers/")
+  )
+    return <Debts key={page} page={page} />;
   if (page === "inventory") return <Inventory />;
   if (["customers", "sales", "transaction"].includes(page))
     return <Sales key={page} page={page} />;

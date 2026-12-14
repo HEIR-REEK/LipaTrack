@@ -1,3 +1,4 @@
+from .debts import router as debts
 from .sales import router as sales
 from .inventory import router as inventory
 from fastapi import FastAPI, Request
@@ -10,6 +11,7 @@ app = FastAPI()
 app.include_router(router)
 app.include_router(inventory)
 app.include_router(sales)
+app.include_router(debts)
 
 
 @app.exception_handler(RequestValidationError)
