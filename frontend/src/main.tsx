@@ -1,3 +1,4 @@
+import { Sales } from "./Sales";
 import { Inventory } from "./Inventory";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, useLocation } from "react-router-dom";
@@ -8,6 +9,8 @@ import "./style.css";
 function App() {
   const page = useLocation().pathname.slice(1);
   if (page === "inventory") return <Inventory />;
+  if (["customers", "sales", "transaction"].includes(page))
+    return <Sales key={page} page={page} />;
   return (
     <main>
       <aside>

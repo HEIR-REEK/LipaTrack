@@ -52,3 +52,11 @@ Sign in → Open inventory → Add product. Enter Sugar, Food, cost 140, selling
 Prices, threshold and stock are per product unit. That unit cannot be edited after creation. Define custom units via Custom unit: e.g. one sack = 25 kg. Receipts and signed adjustments accept compatible units and convert to the product unit. Whole-unit rules apply before and after conversion. Quantities support six decimal places, KSh prices two. Receipt cost snapshots use the current product cost. Enter stock corrections as adjustments, never by editing a balance. Use a unique optional product code per business.
 
 API under `/api/v1`: GET/POST products, PUT products/{id}, GET inventory, POST units, POST inventory/receipts and inventory/adjustments. See `/docs` on the API for request schemas.
+
+## Phase 3 — customers and checkout
+
+Stop the API and back up any data you need. From backend with the virtual environment active run `alembic upgrade head`, `alembic check`, `python -m pytest -q`, then restart the API. From frontend run `npm ci`, `npm run build`, `npm run dev`, and in a second terminal `npm test` using the disposable development database. The Playwright suite includes a simultaneous checkout test against the live API.
+
+From Dashboard use Customers to add or edit contacts and view their sales. Add transaction → Cash sale → choose Sugar (KSh 180/kg), enter 1.5 kg, review KSh 270, then confirm. Check the printable receipt in Sales history and inventory (50 kg becomes 48.5 kg). Credit sale requires a registered customer and creates one UNPAID debt. Repayment entry is not part of Phase 3.
+
+Owners, Managers and Cashiers can use checkout. Only Owners and Managers may enter a fixed KSh discount. The server calculates each line from the current selling price and converted product quantity, rounds half up to two decimals, then subtracts the discount. Receipts display quantities in the product's stock unit. POST /api/v1/sales requires an Idempotency-Key header. Reuse the same key and body when retrying an uncertain submission. A changed order needs a new key. The review screen keeps its key for retries until the cart is edited or the page is left; check Sales history before recreating an interrupted order. API routes under /api/v1: GET/POST customers, GET/PUT customers/{id}, GET/POST sales, GET sales/{id}.

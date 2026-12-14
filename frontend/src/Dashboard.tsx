@@ -55,6 +55,24 @@ export function Dashboard() {
           <p>
             {account.current.category} · {account.current.location}
           </p>
+          {account.role !== "Storekeeper" && (
+            <>
+              <button
+                className="primary"
+                onClick={() => navigate("/transaction")}
+              >
+                Add transaction
+              </button>
+              <div className="flex gap-3 justify-between mt-5 text-emerald-800 font-semibold">
+                <button onClick={() => navigate("/customers")}>
+                  Customers
+                </button>
+                <button onClick={() => navigate("/sales")}>
+                  Sales history
+                </button>
+              </div>
+            </>
+          )}
           <button className="primary" onClick={() => navigate("/inventory")}>
             Open inventory
           </button>

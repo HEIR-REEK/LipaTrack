@@ -1,0 +1,57 @@
+.pos .wrap {
+  max-width: 930px;
+}
+.pos .sheet {
+  padding: clamp(14px, 3vw, 32px);
+}
+.pos form {
+  width: 100%;
+  max-height: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.pos fieldset {
+  min-width: 0;
+}
+.pos .row {
+  padding: 18px 0;
+}
+.pos .actions input {
+  width: 90px;
+}
+.pos .actions select {
+  width: 100px;
+}
+.pos .actions {
+  flex-wrap: wrap;
+}
+.pos h3 {
+  font-size: 23px;
+  font-weight: 700;
+  margin: 24px 0;
+}
+.pos button:disabled {
+  opacity: 0.55;
+}
+.pos form .green {
+  margin-top: 12px;
+}
+.pos form label {
+  margin-bottom: 12px;
+}
+.pos nav {
+  font-size: 14px;
+}
+.pos .row > strong {
+  max-width: 100%;
+}
+@media print {
+  .pos nav,
+  .pos button {
+    display: none;
+  }
+  .pos .sheet {
+    box-shadow: none;
+  }
+}

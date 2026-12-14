@@ -138,3 +138,48 @@ class Price(ProductRecord):
     __tablename__ = "price_history"
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+
+
+class Customer(Owned):
+    __tablename__ = "customers"
+    name: Mapped[str]
+    phone: Mapped[str]
+    location: Mapped[str]
+    notes: Mapped[str]
+
+
+class Sale(Owned):
+    __tablename__ = "sales"
+    __table_args__ = (
+        UniqueConstraint("business_id", "request_key"),
+        CheckConstraint("total > 0 AND discount >= 0"),
+    )
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    customer_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("customers.id"), index=True
+    )
+    customer_name: Mapped[str]
+    sale_type: Mapped[str]
+    request_key: Mapped[str]
+    fingerprint: Mapped[str]
+    total: Mapped[Decimal] = mapped_column(Numeric(30, 2))
+    discount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
+class SaleItem(ProductRecord):
+    __tablename__ = "sale_items"
+    sale_id: Mapped[UUID] = mapped_column(ForeignKey("sales.id"), index=True)
+    name: Mapped[str]
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    unit: Mapped[str]
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    line_total: Mapped[Decimal] = mapped_column(Numeric(30, 2))
+    position: Mapped[int]
+
+
+class Debt(Owned):
+    __tablename__ = "debts"
+    sale_id: Mapped[UUID] = mapped_column(ForeignKey("sales.id"), unique=True)
+    customer_id: Mapped[UUID] = mapped_column(ForeignKey("customers.id"), index=True)
+    original_amount: Mapped[Decimal] = mapped_column(Numeric(30, 2))
+    status: Mapped[str]
