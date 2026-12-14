@@ -1,3 +1,4 @@
+from .lending import router as lending
 from .debts import router as debts
 from .sales import router as sales
 from .inventory import router as inventory
@@ -12,6 +13,7 @@ app.include_router(router)
 app.include_router(inventory)
 app.include_router(sales)
 app.include_router(debts)
+app.include_router(lending)
 
 
 @app.exception_handler(RequestValidationError)

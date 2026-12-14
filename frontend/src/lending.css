@@ -1,0 +1,39 @@
+.lending .loan {
+  padding: 18px 0;
+  border-bottom: 1px solid #dae4e2;
+}
+.lending .loan .row {
+  border: 0;
+  padding: 0;
+}
+.lending .loan p {
+  font-size: 14px;
+}
+.lending .row > div:first-child {
+  width: auto;
+}
+.lending .late {
+  background: #fff0ed;
+  color: #ab3625;
+  padding: 8px 14px;
+  border-radius: 10px;
+}
+.lending .shade form {
+  max-height: 94dvh;
+  width: min(490px, 100%);
+  overflow: auto;
+  padding: 22px;
+  margin: auto;
+}
+.lending h3 {
+  margin: 0;
+}
+.lending .shade {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lending fieldset {
+  min-width: 0;
+}
+.lending .actions {
+  flex-wrap: wrap;
+}

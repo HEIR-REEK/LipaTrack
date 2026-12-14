@@ -321,6 +321,9 @@ export function Debts({ page }: { page: string }) {
               {profile && (
                 <>
                   <History payments={payments} />
+                  <Link to={"/borrowings?customer=" + id}>
+                    Borrowed items →
+                  </Link>
                   <h3>Transactions</h3>
                   {!sales.length && <p>No sales yet.</p>}
                   {sales.map((s) => (

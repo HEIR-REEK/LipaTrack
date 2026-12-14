@@ -68,3 +68,11 @@ Back up the database and stop the API before upgrading. With the virtual environ
 Open Dashboard → Debts, select a credit sale, and choose Record repayment. Test KSh 5,000 with installments of 1,500, 2,000 and 1,500. Customers → Profile displays sales, debts, total outstanding and manual repayment records. Owner, Manager and Cashier have access. Manual M-Pesa entries do not collect or verify funds.
 
 `GET /api/v1/debts` accepts status (UNPAID, PARTIALLY_PAID, PAID), customer_id, and include_payments=true with a customer. `GET /api/v1/debts/{id}` includes payment history. `POST /api/v1/debts/{id}/payments` requires an Idempotency-Key header and JSON such as `{"amount":"1500.00","method":"CASH"}`. MPESA also supported; reference optional. Retry the same payload with the same key for an uncertain submission. Check history before reopening a form since a new form generates a new key. A reference alone is not a duplicate check.
+
+## Phase 5 — borrowed items
+
+Back up the database and stop the API. In backend with the environment active, run `alembic upgrade head`, `alembic check`, and `python -m pytest -q`. Restart the app. From frontend run `npm run build` and `npm test` with the disposable development database.
+
+Dashboard → Borrowed items → Add item (Owner/Manager). Register 20 crates. Create a customer under Customers if needed. Borrow 5 with an expected return date. Record 2 Good, 1 Damaged, then 2 Good; Items shows 19 available and History shows the closed record. Owner, Manager and Cashier can borrow and record returns. Customer profiles link to filtered history. Overdue means outstanding after the due date in Africa/Nairobi.
+
+GET/POST `/api/v1/items-for-lending`, PUT `/api/v1/items-for-lending/{id}`, GET/POST `/api/v1/borrowings`, POST `/api/v1/borrowings/{id}/returns`. For safe retries send the same UUID Idempotency-Key and payload for borrowing/return requests. GOOD restores availability; DAMAGED and MISSING are final dispositions reducing outstanding but not restoring usable stock. Closed (RETURNED) means all quantities accounted for, not necessarily usable. No automatic charges, sales or financial debts. Pool total includes damaged and missing quantities; editing total changes availability by the same delta.

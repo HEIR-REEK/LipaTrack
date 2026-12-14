@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, date
 from uuid import UUID, uuid4
 
 from dotenv import load_dotenv
@@ -200,3 +200,47 @@ class Payment(Owned):
     reference: Mapped[str | None]
     verification: Mapped[str]
     request_key: Mapped[str]
+
+
+class LendingItem(Owned):
+    __tablename__ = "items_for_lending"
+    __table_args__ = (
+        UniqueConstraint("business_id", "name"),
+        CheckConstraint("total>=0 AND available BETWEEN 0 AND total"),
+    )
+    name: Mapped[str]
+    total: Mapped[int]
+    available: Mapped[int]
+
+
+class Borrowing(Owned):
+    __tablename__ = "borrowings"
+    __table_args__ = (
+        CheckConstraint("quantity>0"),
+        CheckConstraint("due_date>=borrowed_on"),
+        UniqueConstraint("business_id", "request_key"),
+    )
+    item_id: Mapped[UUID] = mapped_column(
+        ForeignKey("items_for_lending.id"), index=True
+    )
+    customer_id: Mapped[UUID] = mapped_column(ForeignKey("customers.id"), index=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    quantity: Mapped[int]
+    borrowed_on: Mapped[date]
+    due_date: Mapped[date]
+    condition: Mapped[str]
+    request_key: Mapped[UUID]
+
+
+class ItemReturn(Owned):
+    __tablename__ = "item_returns"
+    __table_args__ = (
+        CheckConstraint("quantity>0"),
+        CheckConstraint("condition IN ('GOOD','DAMAGED','MISSING')"),
+        UniqueConstraint("business_id", "request_key"),
+    )
+    borrowing_id: Mapped[UUID] = mapped_column(ForeignKey("borrowings.id"), index=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    quantity: Mapped[int]
+    condition: Mapped[str]
+    request_key: Mapped[UUID]

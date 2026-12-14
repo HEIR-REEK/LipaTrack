@@ -1,3 +1,4 @@
+import { Lending } from "./Lending";
 import { Debts } from "./Debts";
 import { Sales } from "./Sales";
 import { Inventory } from "./Inventory";
@@ -9,6 +10,7 @@ import { Dashboard } from "./Dashboard";
 import "./style.css";
 function App() {
   const page = useLocation().pathname.slice(1);
+  if (page === "borrowings") return <Lending />;
   if (
     page === "debts" ||
     page.startsWith("debts/") ||
