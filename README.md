@@ -42,3 +42,13 @@ npm test
 ```
 
 Alternatively set CHROMIUM_PATH to a compatible installed binary. These checks use Chromium at 390px and 1280px, not physical phones. They test registration, persistence, refresh, server error recovery, logout failure and sign-in. Wait until the next minute if repeated runs hit the auth limit.
+
+## Phase 2 — inventory
+
+With the API stopped, activate the environment and run `cd backend`, `alembic upgrade head`, `alembic check` and `python -m pytest -q`. Restart the servers as above. In frontend run `npm run build` and `npm test`.
+
+Sign in → Open inventory → Add product. Enter Sugar, Food, cost 140, selling price 180, kg, opening stock 50 and threshold 5. Restock 1500 g to reach 51.5 kg. Adjust by -47 with a reason to reach 4.5 kg and trigger low stock. Edit the price and reload to verify persistence. Cashiers can only view; Owners, Managers and Storekeepers can write.
+
+Prices, threshold and stock are per product unit. That unit cannot be edited after creation. Define custom units via Custom unit: e.g. one sack = 25 kg. Receipts and signed adjustments accept compatible units and convert to the product unit. Whole-unit rules apply before and after conversion. Quantities support six decimal places, KSh prices two. Receipt cost snapshots use the current product cost. Enter stock corrections as adjustments, never by editing a balance. Use a unique optional product code per business.
+
+API under `/api/v1`: GET/POST products, PUT products/{id}, GET inventory, POST units, POST inventory/receipts and inventory/adjustments. See `/docs` on the API for request schemas.

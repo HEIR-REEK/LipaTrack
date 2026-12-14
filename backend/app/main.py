@@ -1,3 +1,4 @@
+from .inventory import router as inventory
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -6,6 +7,7 @@ from .accounts import router
 
 app = FastAPI()
 app.include_router(router)
+app.include_router(inventory)
 
 
 @app.exception_handler(RequestValidationError)

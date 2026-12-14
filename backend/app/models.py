@@ -65,3 +65,76 @@ class AuthWindow(Base):
     client_key: Mapped[str] = mapped_column(unique=True)
     minute: Mapped[int] = mapped_column(index=True)
     hits: Mapped[int]
+
+
+from decimal import Decimal
+from sqlalchemy import Numeric, CheckConstraint
+
+
+class Owned(Base):
+    __abstract__ = True
+    business_id: Mapped[UUID] = mapped_column(ForeignKey("businesses.id"), index=True)
+
+
+class Category(Owned):
+    __tablename__ = "product_categories"
+    __table_args__ = (UniqueConstraint("business_id", "name"),)
+    name: Mapped[str]
+
+
+class Unit(Owned):
+    __tablename__ = "units_of_measure"
+    __table_args__ = (
+        UniqueConstraint("business_id", "name"),
+        CheckConstraint("factor > 0"),
+    )
+    name: Mapped[str]
+    base: Mapped[str]
+    factor: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    decimals: Mapped[bool]
+
+
+class Product(Owned):
+    __tablename__ = "products"
+    __table_args__ = (UniqueConstraint("business_id", "code"),)
+    name: Mapped[str]
+    code: Mapped[str | None]
+    description: Mapped[str]
+    category_id: Mapped[UUID] = mapped_column(ForeignKey("product_categories.id"))
+    unit_id: Mapped[UUID] = mapped_column(ForeignKey("units_of_measure.id"))
+    price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    cost: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    threshold: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+
+
+class ProductRecord(Owned):
+    __abstract__ = True
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), index=True)
+
+
+class Balance(ProductRecord):
+    __tablename__ = "inventory_balances"
+    __table_args__ = (UniqueConstraint("product_id"), CheckConstraint("quantity >= 0"))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+
+
+class Movement(ProductRecord):
+    __tablename__ = "stock_movements"
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    kind: Mapped[str]
+    reason: Mapped[str]
+
+
+class Purchase(ProductRecord):
+    __tablename__ = "stock_purchases"
+    movement_id: Mapped[UUID] = mapped_column(
+        ForeignKey("stock_movements.id"), unique=True
+    )
+    cost: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
+class Price(ProductRecord):
+    __tablename__ = "price_history"
+    price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))

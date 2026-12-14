@@ -55,6 +55,9 @@ export function Dashboard() {
           <p>
             {account.current.category} · {account.current.location}
           </p>
+          <button className="primary" onClick={() => navigate("/inventory")}>
+            Open inventory
+          </button>
           <button className="primary" disabled={busy} onClick={logout}>
             Sign out
           </button>

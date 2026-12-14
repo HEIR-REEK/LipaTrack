@@ -1,3 +1,4 @@
+from .units import seed_units
 import time
 from typing import Annotated
 from uuid import uuid4
@@ -52,6 +53,7 @@ def create(db: Session, user: User, data: Company):
     b = Business(**data.model_dump())
     db.add(b)
     db.flush()
+    seed_units(db, b.id)
     db.add(Member(user_id=user.id, business_id=b.id, role="Owner"))
     db.add(Audit(user_id=user.id, business_id=b.id, action="business.created"))
     return b
