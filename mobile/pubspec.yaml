@@ -1,0 +1,37 @@
+name: lipatrack_mobile
+description: Offline LipaTrack app for Kenyan small businesses.
+publish_to: "none"
+version: 0.3.0+3
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+  flutter_riverpod: ^2.6.1
+  cryptography: ^2.9.0
+  decimal: ^3.0.2
+  intl: ^0.20.2
+  local_auth: ^3.0.3
+  path: ^1.9.1
+  sqflite: ^2.4.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  # 2.4+ downloads a native SQLite build during host-side tests. Use the
+  # system SQLite library instead; Android uses the sqflite platform plugin.
+  sqflite_common_ffi: '>=2.3.6 <2.4.0'
+
+dependency_overrides:
+  # 2.3.x pulls the JNI native build (and therefore the Android NDK) into the
+  # app even though LipaTrack does not use path_provider directly.
+  path_provider_android: 2.2.20
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/lipatrack.png

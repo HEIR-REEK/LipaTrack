@@ -1,0 +1,131 @@
+.dash .top {
+  margin: 24px 0 20px;
+}
+.dash .kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.dash .kpi {
+  background: white;
+  border: 1px solid #e1e9e5;
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 4px 16px #1231;
+}
+.dash .kpi .label {
+  color: #637184;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dash .kpi .value {
+  font-size: 22px;
+  font-weight: 750;
+  color: #073c35;
+  margin-top: 6px;
+  letter-spacing: -0.02em;
+}
+.dash .kpi .sub {
+  color: #637184;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.dash .kpi.warn .value {
+  color: #a33228;
+}
+.dash .kpi.hero {
+  background: #075747;
+  color: white;
+  border-color: #075747;
+}
+.dash .kpi.hero .label,
+.dash .kpi.hero .value,
+.dash .kpi.hero .sub {
+  color: white;
+}
+.dash .nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.dash .grid-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.dash .panel-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid #edf1ef;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dash .panel-head h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #073c35;
+  margin: 0;
+}
+.dash .badge-count {
+  background: #a33228;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.dash .pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #def7ed;
+  color: #00684e;
+}
+.dash .pill.credit,
+.dash .pill.warn {
+  background: #ffe8e6;
+  color: #a33228;
+}
+.dash .dash-row {
+  padding: 14px 20px;
+  border-bottom: 1px solid #edf1ef;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dash .dash-row:last-child {
+  border-bottom: 0;
+}
+.dash .dash-row strong {
+  color: #132439;
+}
+.dash .dash-row p {
+  font-size: 13px;
+  margin: 2px 0 0;
+}
+.dash .empty {
+  padding: 18px 20px;
+  color: #637184;
+  font-size: 14px;
+}
+@media (max-width: 680px) {
+  .dash .grid-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .dash .kpi {
+    padding: 13px;
+  }
+  .dash .kpi .value {
+    font-size: 18px;
+  }
+}

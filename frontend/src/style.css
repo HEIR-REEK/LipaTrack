@@ -178,3 +178,17 @@ small svg {
     padding: 32px 25px;
   }
 }
+.offline-shell {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 10px 14px 0;
+}
+.offline-bar {
+  border: 1px solid #cfe3da;
+  border-radius: 12px;
+  background: #fffef8;
+  box-shadow: 0 4px 18px rgba(9, 48, 38, 0.08);
+}

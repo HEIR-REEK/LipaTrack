@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
-from .dependencies import DB, require
+from .dependencies import DB, require, write_limit
 from .inventory import Input, Amount, Money, Text, locked, unit_for, record
-from .models import Customer, Sale, SaleItem, Debt
+from .models import Audit, Customer, Sale, SaleItem, Debt
 from .algorithms.sales import calculate
 
 router = APIRouter(prefix="/api/v1")
@@ -124,7 +124,7 @@ def get_sale(sid: UUID, db: DB, ctx: Staff):
     return receipt(db, s)
 
 
-@router.post("/sales", status_code=201)
+@router.post("/sales", status_code=201, dependencies=[Depends(write_limit)])
 def sell(
     data: Order,
     db: DB,
@@ -204,6 +204,21 @@ def sell(
                 sale_id=sid,
                 original_amount=total,
                 status="UNPAID",
+            )
+        )
+    db.add(
+        Audit(
+            business_id=bid,
+            user_id=user.id,
+            action=f"sale.recorded:{sid}:{data.sale_type}:{total}",
+        )
+    )
+    if data.discount > 0:
+        db.add(
+            Audit(
+                business_id=bid,
+                user_id=user.id,
+                action=f"sale.discount:{sid}:{data.discount}",
             )
         )
     db.flush()

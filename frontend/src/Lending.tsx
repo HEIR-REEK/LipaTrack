@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, PackageOpen, Plus } from "lucide-react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { post } from "./api";
+import { ReminderControl, type ReminderStatus } from "./ReminderControl";
 import "./inventory.css";
 import "./sales.css";
 import "./lending.css";
@@ -45,6 +46,7 @@ export function Lending() {
       contacts: Contact[];
       loans: Loan[];
       role: string;
+      reminders?: ReminderStatus;
     }>(),
     [dialog, show] = useState<Dialog>(),
     [error, fail] = useState(""),
@@ -72,7 +74,10 @@ export function Lending() {
       const items = await api("items-for-lending"),
         contacts = await api("customers"),
         loans = await api("borrowings");
-      setData({ items, contacts, loans, role });
+      const reminders = ["Owner", "Manager"].includes(role)
+        ? await api("reminders/status").catch(() => undefined)
+        : undefined;
+      setData({ items, contacts, loans, role, reminders });
     } catch (e) {
       fail(String(e));
     }
@@ -227,6 +232,13 @@ export function Lending() {
                     </button>
                   )}
                 </div>
+                {l.status === "OVERDUE" && (
+                  <ReminderControl
+                    kind="OVERDUE_BORROWING"
+                    entityId={l.id}
+                    status={data.reminders}
+                  />
+                )}
                 <p>
                   Borrowed {l.quantity} on {l.borrowed_on} · {l.condition}
                 </p>

@@ -1,13 +1,20 @@
-import os
 from datetime import datetime, date
 from uuid import UUID, uuid4
 
-from dotenv import load_dotenv
-from sqlalchemy import DateTime, Enum, ForeignKey, UniqueConstraint, create_engine, func
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    UniqueConstraint,
+    create_engine,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-load_dotenv()
-engine = create_engine(os.environ["DATABASE_URL"])
+from .config import database_url
+
+engine = create_engine(database_url())
 
 
 class Base(DeclarativeBase):
@@ -65,6 +72,19 @@ class AuthWindow(Base):
     client_key: Mapped[str] = mapped_column(unique=True)
     minute: Mapped[int] = mapped_column(index=True)
     hits: Mapped[int]
+
+
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+    __table_args__ = (
+        UniqueConstraint("token_hash"),
+        Index("ix_password_resets_user_created", "user_id", "created_at"),
+    )
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    # Only the SHA-256 hash of the emailed token is stored.
+    token_hash: Mapped[str]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 from decimal import Decimal
@@ -153,6 +173,7 @@ class Sale(Owned):
     __table_args__ = (
         UniqueConstraint("business_id", "request_key"),
         CheckConstraint("total > 0 AND discount >= 0"),
+        Index("ix_sales_business_created", "business_id", "created_at"),
     )
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     customer_id: Mapped[UUID | None] = mapped_column(
@@ -179,6 +200,9 @@ class SaleItem(ProductRecord):
 
 class Debt(Owned):
     __tablename__ = "debts"
+    __table_args__ = (
+        Index("ix_debts_business_status_created", "business_id", "status", "created_at"),
+    )
     sale_id: Mapped[UUID] = mapped_column(ForeignKey("sales.id"), unique=True)
     customer_id: Mapped[UUID] = mapped_column(ForeignKey("customers.id"), index=True)
     original_amount: Mapped[Decimal] = mapped_column(Numeric(30, 2))
@@ -192,6 +216,7 @@ class Payment(Owned):
         CheckConstraint("amount > 0"),
         CheckConstraint("method IN ('CASH','MPESA')"),
         CheckConstraint("verification IN ('MANUAL','PROVIDER_VERIFIED')"),
+        Index("ix_payments_business_created", "business_id", "created_at"),
     )
     debt_id: Mapped[UUID] = mapped_column(ForeignKey("debts.id"), index=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
@@ -219,6 +244,7 @@ class Borrowing(Owned):
         CheckConstraint("quantity>0"),
         CheckConstraint("due_date>=borrowed_on"),
         UniqueConstraint("business_id", "request_key"),
+        Index("ix_borrowings_business_due", "business_id", "due_date"),
     )
     item_id: Mapped[UUID] = mapped_column(
         ForeignKey("items_for_lending.id"), index=True
@@ -244,3 +270,78 @@ class ItemReturn(Owned):
     quantity: Mapped[int]
     condition: Mapped[str]
     request_key: Mapped[UUID]
+
+
+class Notification(Owned):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("business_id", "dedupe_key"),
+        CheckConstraint(
+            "kind IN ('LOW_STOCK','OVERDUE_DEBT','OVERDUE_BORROWING','NEW_REPAYMENT','DAILY_SUMMARY')"
+        ),
+        Index(
+            "ix_notifications_business_read_created",
+            "business_id",
+            "read_at",
+            "created_at",
+        ),
+    )
+    kind: Mapped[str]
+    title: Mapped[str]
+    body: Mapped[str]
+    entity_id: Mapped[UUID | None]
+    dedupe_key: Mapped[str]
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MpesaRequest(Owned):
+    __tablename__ = "mpesa_requests"
+    __table_args__ = (
+        UniqueConstraint("business_id", "request_key"),
+        UniqueConstraint("checkout_request_id"),
+        UniqueConstraint("mpesa_receipt"),
+        CheckConstraint("amount > 0"),
+        CheckConstraint(
+            "status IN ('PENDING','CONFIRMED','FAILED','CANCELLED','RECONCILE_REQUIRED')"
+        ),
+        Index("ix_mpesa_requests_business_created", "business_id", "created_at"),
+    )
+    debt_id: Mapped[UUID] = mapped_column(ForeignKey("debts.id"), index=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    phone: Mapped[str]
+    amount: Mapped[Decimal] = mapped_column(Numeric(30, 2))
+    request_key: Mapped[str]
+    merchant_request_id: Mapped[str | None]
+    checkout_request_id: Mapped[str | None]
+    mpesa_receipt: Mapped[str | None]
+    status: Mapped[str]
+    result_code: Mapped[int | None]
+    result_desc: Mapped[str | None]
+    payment_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("payments.id"), unique=True
+    )
+    callback_received_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
+
+class ReminderLog(Owned):
+    __tablename__ = "reminder_logs"
+    __table_args__ = (
+        UniqueConstraint("business_id", "dedupe_key"),
+        CheckConstraint("channel IN ('SMS','WHATSAPP')"),
+        CheckConstraint("kind IN ('OVERDUE_DEBT','OVERDUE_BORROWING')"),
+        CheckConstraint("status IN ('SENT','FAILED','SKIPPED_UNCONFIGURED')"),
+        Index("ix_reminder_logs_business_created", "business_id", "created_at"),
+    )
+    customer_id: Mapped[UUID] = mapped_column(ForeignKey("customers.id"), index=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    channel: Mapped[str]
+    kind: Mapped[str]
+    entity_id: Mapped[UUID]
+    recipient: Mapped[str]
+    message: Mapped[str]
+    status: Mapped[str]
+    provider_ref: Mapped[str | None]
+    error: Mapped[str | None]
+    dedupe_key: Mapped[str]

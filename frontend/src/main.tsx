@@ -1,3 +1,6 @@
+import { Reports } from "./Reports";
+import { Notifications } from "./Notifications";
+import { OfflineBar } from "./OfflineBar";
 import { Lending } from "./Lending";
 import { Debts } from "./Debts";
 import { Sales } from "./Sales";
@@ -7,9 +10,12 @@ import { BrowserRouter, useLocation } from "react-router-dom";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
 import { AuthForm } from "./AuthForm";
 import { Dashboard } from "./Dashboard";
+import { Account } from "./Account";
 import "./style.css";
-function App() {
-  const page = useLocation().pathname.slice(1);
+const AUTH_PAGES = ["register", "login", "forgot-password", "reset-password"];
+function Page({ page }: { page: string }) {
+  if (page === "reports") return <Reports />;
+  if (page === "notifications") return <Notifications />;
   if (page === "borrowings") return <Lending />;
   if (
     page === "debts" ||
@@ -18,8 +24,10 @@ function App() {
   )
     return <Debts key={page} page={page} />;
   if (page === "inventory") return <Inventory />;
+  if (page === "account") return <Account />;
   if (["customers", "sales", "transaction"].includes(page))
     return <Sales key={page} page={page} />;
+  if (!AUTH_PAGES.includes(page)) return <Dashboard />;
   return (
     <main>
       <aside>
@@ -42,14 +50,28 @@ function App() {
       </aside>
       <article>
         <div className="w-full max-w-[410px]">
-          {page === "register" || page === "login" ? (
-            <AuthForm key={page} page={page} />
-          ) : (
-            <Dashboard />
-          )}
+          <AuthForm key={page} page={page} />
         </div>
       </article>
     </main>
+  );
+}
+function App() {
+  const page = useLocation().pathname.slice(1);
+  const signedIn = !AUTH_PAGES.includes(page);
+  return (
+    <>
+      {signedIn && (
+        <div className="offline-shell">
+          <OfflineBar
+            onSynced={() =>
+              window.dispatchEvent(new Event("lipatrack-synced"))
+            }
+          />
+        </div>
+      )}
+      <Page page={page} />
+    </>
   );
 }
 createRoot(document.getElementById("root")!).render(
@@ -57,3 +79,15 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </BrowserRouter>,
 );
+
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  (location.protocol === "https:" || location.hostname === "localhost")
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Service worker registration is optional enhancement.
+    });
+  });
+}

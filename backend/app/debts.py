@@ -2,15 +2,16 @@ from itertools import groupby
 from decimal import Decimal, localcontext
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from .dependencies import DB
+from .dependencies import DB, write_limit
 from .sales import Staff
 from .inventory import Input
-from .models import Customer, Debt, Payment, Audit
+from .models import Customer, Debt, Payment, Audit, Notification
+from .notifications_worker import format_ksh
 
 router = APIRouter(prefix="/api/v1/debts")
 Status = Literal["UNPAID", "PARTIALLY_PAID", "PAID"]
@@ -134,7 +135,7 @@ def get_debt(did: UUID, db: DB, ctx: Staff):
     return detail(db, ctx[1].id, did)
 
 
-@router.post("/{did}/payments", status_code=201)
+@router.post("/{did}/payments", status_code=201, dependencies=[Depends(write_limit)])
 def repay(
     did: UUID,
     data: Repayment,
@@ -188,7 +189,26 @@ def repay(
         )
     )
     db.add(Audit(business_id=bid, user_id=user.id, action=f"payment.recorded:{pid}"))
-    debt.status = "PAID" if balance == data.amount else "PARTIALLY_PAID"
+    customer_name = (
+        db.scalar(select(Customer.name).filter_by(id=debt.customer_id, business_id=bid))
+        or "Customer"
+    )
+    method_label = "M-Pesa (manual)" if data.method == "MPESA" else "Cash (manual)"
+    new_status = "PAID" if balance == data.amount else "PARTIALLY_PAID"
+    db.add(
+        Notification(
+            business_id=bid,
+            kind="NEW_REPAYMENT",
+            title=f"Repayment received: {customer_name}",
+            body=(
+                f"{format_ksh(data.amount)} via {method_label}. "
+                f"Status: {new_status.replace('_', ' ')}."
+            ),
+            entity_id=did,
+            dedupe_key=f"repayment:{pid}",
+        )
+    )
+    debt.status = new_status
     try:
         db.flush()
     except IntegrityError as exc:

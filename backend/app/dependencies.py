@@ -26,10 +26,10 @@ def database():
 DB = Annotated[Session, Depends(database)]
 
 
-def limit(request: Request, db: DB) -> None:
-    # Uvicorn resolves trusted proxies; never parse arbitrary forwarding headers here.
+def _hit_window(db: Session, client_ip: str, bucket: str, max_hits: int) -> None:
     minute = int(time.time() // 60)
-    key = hmac.digest(secret.encode(), request.client.host.encode(), "sha256").hex()
+    raw = f"{bucket}:{client_ip}".encode() if bucket else client_ip.encode()
+    key = hmac.digest(secret.encode(), raw, "sha256").hex()
     db.execute(delete(AuthWindow).where(AuthWindow.minute < minute - 1))
     count = db.scalar(
         insert(AuthWindow)
@@ -45,19 +45,37 @@ def limit(request: Request, db: DB) -> None:
         )
         .returning(AuthWindow.hits)
     )
-    # Failed logins must count even if authentication subsequently rolls back.
+    # Failed attempts must count even if the request subsequently rolls back.
     db.commit()
-    if count > 30:
+    if count > max_hits:
         raise HTTPException(429, "Try again in a minute")
 
 
+def limit(request: Request, db: DB) -> None:
+    # Uvicorn resolves trusted proxies; never parse arbitrary forwarding headers here.
+    client_ip = request.client.host if request.client else "unknown"
+    _hit_window(db, client_ip, "", 30)
+
+
+def write_limit(request: Request, db: DB) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    _hit_window(db, client_ip, "write", 120)
+
+
 def identify(request: Request, db: Session, kind="access") -> User:
+    raw = request.cookies.get(kind, "")
+    if not raw and kind == "access":
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() == "bearer":
+            raw = token.strip()
     try:
-        claims = jwt.decode(request.cookies.get(kind, ""), secret, algorithms=["HS256"])
+        claims = jwt.decode(raw, secret, algorithms=["HS256"])
+        if claims["kind"] != kind:
+            raise ValueError
         user = db.get(User, UUID(claims["sub"]), with_for_update=kind == "refresh")
-        if user and claims["kind"] == kind and user.session_id == UUID(claims["sid"]):
+        if user and user.session_id == UUID(claims["sid"]):
             return user
-    except (jwt.InvalidTokenError, ValueError, KeyError):
+    except (jwt.InvalidTokenError, ValueError, KeyError, TypeError):
         pass
     raise HTTPException(401, "Sign in required")
 

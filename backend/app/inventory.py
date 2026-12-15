@@ -6,8 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from .dependencies import DB, current, require
-from .models import Unit, Product, Category, Balance, Movement, Price, Purchase
+from .dependencies import DB, current, require, write_limit
+from .models import Audit, Unit, Product, Category, Balance, Movement, Price, Purchase
 
 router = APIRouter(prefix="/api/v1")
 Writer = Annotated[tuple, Depends(require("Owner", "Manager", "Storekeeper"))]
@@ -182,6 +182,13 @@ def edit(pid: UUID, data: Details, db: DB, ctx: Writer):
         setattr(p, key, value)
     if old != p.price:
         price_entry(db, p, user.id)
+        db.add(
+            Audit(
+                business_id=b.id,
+                user_id=user.id,
+                action=f"product.price_changed:{pid}:{old}:{p.price}",
+            )
+        )
     commit(db)
 
 
@@ -200,17 +207,24 @@ def change(db, ctx, data, kind):
     if not q:
         raise HTTPException(422, "Quantity cannot be zero")
     record(db, p, balance, user.id, q, kind, data.reason)
+    db.add(
+        Audit(
+            business_id=b.id,
+            user_id=user.id,
+            action=f"stock.{kind}:{data.product_id}:{q}",
+        )
+    )
     commit(db)
 
 
-@router.post("/inventory/receipts")
+@router.post("/inventory/receipts", dependencies=[Depends(write_limit)])
 def receipt(data: Change, db: DB, ctx: Writer):
     if data.quantity <= 0:
         raise HTTPException(422, "Enter a positive quantity")
     change(db, ctx, data, "receipt")
 
 
-@router.post("/inventory/adjustments")
+@router.post("/inventory/adjustments", dependencies=[Depends(write_limit)])
 def adjust(data: Change, db: DB, ctx: Writer):
     if not data.reason:
         raise HTTPException(422, "Enter an adjustment reason")

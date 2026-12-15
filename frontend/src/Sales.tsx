@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Trash2, ReceiptText } from "lucide-react";
 import Decimal from "decimal.js";
 import { post } from "./api";
+import { currentOwner, enqueueOffline } from "./offlineQueue";
 import "./inventory.css";
 import "./sales.css";
 const D = Decimal.clone({ precision: 60 });
@@ -59,6 +60,7 @@ export function Sales({ page }: { page: string }) {
     [sales, setSales] = useState<Sale[]>([]),
     [receipt, show] = useState<Receipt>(),
     [error, fail] = useState(""),
+    [queued, setQueued] = useState(""),
     [busy, setBusy] = useState(false),
     [contact, edit] = useState<Customer>(),
     [cid, choose] = useState(""),
@@ -123,6 +125,9 @@ export function Sales({ page }: { page: string }) {
   }
   useEffect(() => {
     void run(load);
+    const refresh = () => void run(load);
+    window.addEventListener("lipatrack-synced", refresh);
+    return () => window.removeEventListener("lipatrack-synced", refresh);
   }, []);
   function saveCustomer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -167,21 +172,38 @@ export function Sales({ page }: { page: string }) {
   }
   function confirm() {
     void run(async () => {
-      const result = await api(
-        "sales",
-        {
-          sale_type: credit ? "CREDIT" : "CASH",
-          customer_id: cid || null,
-          discount: discount || "0",
-          items: cart.map((l) => ({
-            ...l,
-            expected_price: product(l.product_id).price,
-          })),
-        },
-        "POST",
-        key,
-      );
-      show(result);
+      const body = {
+        sale_type: credit ? "CREDIT" : "CASH",
+        customer_id: cid || null,
+        discount: discount || "0",
+        items: cart.map((l) => ({
+          ...l,
+          expected_price: product(l.product_id).price,
+        })),
+      };
+      try {
+        const result = await api("sales", body, "POST", key);
+        show(result);
+        setQueued("");
+      } catch (e) {
+        if (!(e instanceof TypeError)) throw e;
+        try {
+          await enqueueOffline({
+            path: "sales",
+            label: `${credit ? "Credit" : "Cash"} sale · ${money(total)}`,
+            body,
+            idempotencyKey: key,
+            owner: currentOwner(),
+          });
+        } catch {
+          fail("Could not save this sale on the device. Keep the page open and retry.");
+          return;
+        }
+        fail("");
+        setQueued(
+          "Offline — sale saved on this device and will sync when the connection returns.",
+        );
+      }
       setCart([]);
       setReview(false);
     });
@@ -330,6 +352,7 @@ export function Sales({ page }: { page: string }) {
                 if (review) return;
                 setKey(crypto.randomUUID());
                 setReview(true);
+                setQueued("");
                 fail("");
               }}
             >
@@ -490,6 +513,7 @@ export function Sales({ page }: { page: string }) {
                       type="button"
                       onClick={() => {
                         setReview(false);
+                        setQueued("");
                         fail("");
                       }}
                     >
@@ -509,6 +533,11 @@ export function Sales({ page }: { page: string }) {
                 )}
               </fieldset>
             </form>
+          )}
+          {queued && (
+            <p role="status" className="text-amber-800">
+              {queued}
+            </p>
           )}
           {error && (
             <p role="alert" className="text-red-700">

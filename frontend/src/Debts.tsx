@@ -1,8 +1,16 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Decimal from "decimal.js";
-import { ArrowLeft, ChevronRight, Wallet, CheckCircle2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  Wallet,
+  CheckCircle2,
+  Smartphone,
+} from "lucide-react";
 import { post } from "./api";
+import { currentOwner, enqueueOffline } from "./offlineQueue";
+import { ReminderControl, type ReminderStatus } from "./ReminderControl";
 import "./inventory.css";
 import "./sales.css";
 import "./debts.css";
@@ -38,6 +46,32 @@ type Sale = {
   total: string;
   sale_type: string;
   created_at: string;
+};
+type MpesaStatus = { configured: boolean; environment: string };
+type MpesaRequest = {
+  id: string;
+  debt_id: string;
+  phone: string;
+  amount: string;
+  checkout_request_id: string | null;
+  mpesa_receipt: string | null;
+  status:
+    | "PENDING"
+    | "CONFIRMED"
+    | "FAILED"
+    | "CANCELLED"
+    | "RECONCILE_REQUIRED";
+  result_code: number | null;
+  result_desc: string | null;
+  callback_received_at: string | null;
+  created_at: string;
+};
+const mpesaLabels: Record<MpesaRequest["status"], string> = {
+  PENDING: "Waiting for PIN",
+  CONFIRMED: "Paid",
+  FAILED: "Failed",
+  CANCELLED: "Cancelled",
+  RECONCILE_REQUIRED: "Needs review",
 };
 const money = (s: string | Decimal) =>
   "KSh " + new D(s).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ",");
@@ -80,9 +114,19 @@ export function Debts({ page }: { page: string }) {
     [payments, setPayments] = useState<Payment[]>([]),
     [status, filter] = useState(""),
     [error, fail] = useState(""),
+    [queued, setQueued] = useState(""),
     [busy, setBusy] = useState(false),
     [key, setKey] = useState(""),
     [saved, setSaved] = useState(false),
+    [mpesa, setMpesa] = useState<MpesaStatus>(),
+    [mpesaRequests, setMpesaRequests] = useState<MpesaRequest[]>([]),
+    [mpesaForm, setMpesaForm] = useState(false),
+    [mpesaKey, setMpesaKey] = useState(""),
+    [mpesaPhone, setMpesaPhone] = useState(""),
+    [mpesaAmount, setMpesaAmount] = useState(""),
+    [mpesaNote, setMpesaNote] = useState(""),
+    [mpesaBusy, setMpesaBusy] = useState(false),
+    [reminders, setReminders] = useState<ReminderStatus>(),
     [attempt, setAttempt] = useState(0);
   async function api<T>(path: string, options?: RequestInit): Promise<T> {
     const send = () => fetch("/api/v1/" + path, options);
@@ -115,17 +159,46 @@ export function Debts({ page }: { page: string }) {
           ),
         );
         setDebts(list);
-      } else if (id) setDetail(await api<Detail>(page));
-      else setDebts(await api<Debt[]>("debts"));
+      } else if (id) {
+        const [current, mpesaStatus, reminderStatus] = await Promise.all([
+          api<Detail>(page),
+          api<MpesaStatus>("mpesa/status").catch(() => undefined),
+          api<ReminderStatus>("reminders/status").catch(() => undefined),
+        ]);
+        setDetail(current);
+        setMpesa(mpesaStatus);
+        setReminders(reminderStatus);
+        if (mpesaStatus?.configured) {
+          setMpesaRequests(
+            await api<MpesaRequest[]>(page + "/mpesa-requests"),
+          );
+          if (current.status !== "PAID") {
+            const contact = await api<Profile>(
+              "customers/" + current.customer_id,
+            );
+            setMpesaPhone((phone) => phone || contact.phone);
+            const whole = Math.floor(Number(current.balance));
+            setMpesaAmount((amount) =>
+              amount || (whole > 0 ? String(whole) : ""),
+            );
+          }
+        }
+      } else setDebts(await api<Debt[]>("debts"));
     }
     void load().catch((e) => fail(e.message));
   }, [attempt]);
+  useEffect(() => {
+    const refresh = () => setAttempt((current) => current + 1);
+    window.addEventListener("lipatrack-synced", refresh);
+    return () => window.removeEventListener("lipatrack-synced", refresh);
+  }, []);
   async function repay(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
     const body = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);
     fail("");
+    setQueued("");
     try {
       const updated = await api<Detail>(page + "/payments", {
         method: "POST",
@@ -136,13 +209,111 @@ export function Debts({ page }: { page: string }) {
       setKey("");
       setSaved(true);
     } catch (e) {
-      fail(
-        e instanceof Error
-          ? e.message
-          : "Check payment history before retrying.",
-      );
+      if (e instanceof TypeError) {
+        try {
+          await enqueueOffline({
+            path: page + "/payments",
+            label: `Repayment · ${money(String(body.amount))} · ${
+              detail?.customer_name ?? "Customer"
+            }`,
+            body,
+            idempotencyKey: key,
+            owner: currentOwner(),
+          });
+        } catch {
+          fail("Could not save this repayment on the device. Keep the page open and retry.");
+          return;
+        }
+        setSaved(false);
+        setKey("");
+        setQueued(
+          "Offline — repayment saved on this device and will sync when the connection returns.",
+        );
+      } else {
+        fail(
+          e instanceof Error
+            ? e.message
+            : "Check payment history before retrying.",
+        );
+      }
     } finally {
       setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (profile || !id) return;
+    const recentlyPending = mpesaRequests.some(
+      (request) =>
+        request.status === "PENDING" &&
+        Date.now() - Date.parse(request.created_at) < 10 * 60 * 1000,
+    );
+    if (!recentlyPending) return;
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          const rows = await api<MpesaRequest[]>(page + "/mpesa-requests");
+          setMpesaRequests(rows);
+          if (rows.some((request) => request.status === "CONFIRMED")) {
+            setDetail(await api<Detail>(page));
+            setMpesaNote("M-Pesa payment confirmed.");
+          }
+        } catch {
+          // Keep the request visible; the user can check again manually.
+        }
+      })();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [profile, id, page, mpesaRequests]);
+  function openMpesa() {
+    setMpesaForm(true);
+    setMpesaKey(crypto.randomUUID());
+    setMpesaNote("");
+    setMpesaPhone((phone) => phone || "");
+    setMpesaAmount((amount) =>
+      amount ||
+      (detail ? String(Math.floor(Number(detail.balance)) || "") : ""),
+    );
+  }
+  async function sendStk(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (mpesaBusy || !detail) return;
+    setMpesaBusy(true);
+    fail("");
+    setMpesaNote("");
+    try {
+      const request = await api<MpesaRequest>(page + "/mpesa-stk", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": mpesaKey,
+        },
+        body: JSON.stringify({ phone: mpesaPhone, amount: mpesaAmount }),
+      });
+      setMpesaRequests((rows) => [
+        request,
+        ...rows.filter((row) => row.id !== request.id),
+      ]);
+      setMpesaForm(false);
+      setMpesaKey("");
+      setMpesaNote(
+        `STK Push sent to ${request.phone}. Ask the customer to enter their M-Pesa PIN.`,
+      );
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Could not start M-Pesa payment.");
+    } finally {
+      setMpesaBusy(false);
+    }
+  }
+  async function refreshMpesa() {
+    try {
+      const rows = await api<MpesaRequest[]>(page + "/mpesa-requests");
+      setMpesaRequests(rows);
+      if (rows.some((request) => request.status === "CONFIRMED")) {
+        setDetail(await api<Detail>(page));
+        setMpesaNote("M-Pesa payment confirmed.");
+      }
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Could not check M-Pesa status.");
     }
   }
   const shown = debts?.filter((d) => !status || d.status === status) ?? [];
@@ -222,6 +393,124 @@ export function Debts({ page }: { page: string }) {
                 Repayment recorded
               </div>
             )}
+            {queued && (
+              <div
+                role="status"
+                className="flex items-center gap-2 my-4 text-amber-800"
+              >
+                <CheckCircle2 size={18} />
+                {queued}
+              </div>
+            )}
+            {mpesa?.configured && detail.status !== "PAID" && (
+              <div className="integration-panel mpesa-panel">
+                <div className="integration-head">
+                  <strong>
+                    <Smartphone size={16} /> M-Pesa payment
+                  </strong>
+                  <span className="status-pill">{mpesa.environment}</span>
+                </div>
+                {mpesaNote && (
+                  <p role="status" className="text-emerald-800">
+                    {mpesaNote}
+                  </p>
+                )}
+                {mpesaForm ? (
+                  <form onSubmit={sendStk}>
+                    <fieldset disabled={mpesaBusy}>
+                      <label>
+                        Customer phone
+                        <input
+                          required
+                          name="phone"
+                          inputMode="tel"
+                          placeholder="0712345678"
+                          value={mpesaPhone}
+                          onChange={(e) => {
+                            setMpesaPhone(e.target.value);
+                            setMpesaKey(crypto.randomUUID());
+                          }}
+                        />
+                      </label>
+                      <label>
+                        Amount (KSh)
+                        <input
+                          required
+                          name="amount"
+                          type="number"
+                          min="1"
+                          step="1"
+                          max={detail.balance}
+                          value={mpesaAmount}
+                          onChange={(e) => {
+                            setMpesaAmount(e.target.value);
+                            setMpesaKey(crypto.randomUUID());
+                          }}
+                        />
+                      </label>
+                      <p>
+                        Whole KSh only. LipaTrack sends an STK Push and records
+                        the payment only after Safaricom confirms it.
+                      </p>
+                      <div className="actions">
+                        <button className="green">Send STK Push</button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMpesaForm(false);
+                            setMpesaKey("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </fieldset>
+                  </form>
+                ) : (
+                  <button className="green mt-2" onClick={openMpesa}>
+                    Pay with M-Pesa
+                  </button>
+                )}
+              </div>
+            )}
+            {mpesaRequests.length > 0 && (
+              <div className="integration-panel mpesa-requests">
+                <div className="integration-head">
+                  <strong>M-Pesa requests</strong>
+                  <button type="button" onClick={() => void refreshMpesa()}>
+                    Check status
+                  </button>
+                </div>
+                {mpesaRequests.slice(0, 5).map((request) => (
+                  <div className="row" key={request.id}>
+                    <div>
+                      <strong>
+                        {money(request.amount)} · {request.phone}
+                      </strong>
+                      <p>
+                        {date(request.created_at)}
+                        {request.mpesa_receipt
+                          ? ` · ${request.mpesa_receipt}`
+                          : ""}
+                        {request.result_desc ? ` · ${request.result_desc}` : ""}
+                      </p>
+                    </div>
+                    <span className={`status-pill ${request.status}`}>
+                      {mpesaLabels[request.status]}
+                    </span>
+                  </div>
+                ))}
+                {mpesaRequests.some(
+                  (request) => request.status === "RECONCILE_REQUIRED",
+                ) && (
+                  <p className="mpesa-note">
+                    No payment was recorded for the request needing review.
+                    Check the M-Pesa statement; if funds arrived, record a
+                    manual M-Pesa repayment below.
+                  </p>
+                )}
+              </div>
+            )}
             {detail.status !== "PAID" &&
               (key ? (
                 <form onSubmit={repay}>
@@ -271,12 +560,20 @@ export function Debts({ page }: { page: string }) {
                   className="green mt-5"
                   onClick={() => {
                     setSaved(false);
+                    setQueued("");
                     setKey(crypto.randomUUID());
                   }}
                 >
                   Record repayment
                 </button>
               ))}
+            {detail.status !== "PAID" && (
+              <ReminderControl
+                kind="OVERDUE_DEBT"
+                entityId={detail.id}
+                status={reminders}
+              />
+            )}
             {error && (
               <p role="alert" className="text-red-700">
                 {error}

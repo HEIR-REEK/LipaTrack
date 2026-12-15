@@ -1,0 +1,217 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/ui.dart';
+import '../features/auth/local_accounts.dart';
+import '../features/auth/session.dart';
+import 'auth_widgets.dart';
+
+class AuthFlow extends ConsumerStatefulWidget {
+  const AuthFlow({required this.hasAccounts, super.key});
+
+  final bool hasAccounts;
+
+  @override
+  ConsumerState<AuthFlow> createState() => _AuthFlowState();
+}
+
+class _AuthFlowState extends ConsumerState<AuthFlow> {
+  final _form = GlobalKey<FormState>();
+  final _username = TextEditingController();
+  final _pin = TextEditingController();
+  final _confirm = TextEditingController();
+  final _business = TextEditingController();
+  final _category = TextEditingController();
+  final _location = TextEditingController();
+  late bool _register = !widget.hasAccounts;
+  bool _busy = false;
+  String _error = '';
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _username,
+      _pin,
+      _confirm,
+      _business,
+      _category,
+      _location
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _switchMode() {
+    _form.currentState?.reset();
+    _pin.clear();
+    _confirm.clear();
+    setState(() {
+      _register = !_register;
+      _error = '';
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      final session = ref.read(sessionProvider.notifier);
+      if (_register) {
+        await session.register(
+          username: _username.text,
+          pin: _pin.text,
+          businessName: _business.text,
+          category: _category.text,
+          location: _location.text,
+        );
+      } else {
+        await session.login(_username.text, _pin.text);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = readableError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthScaffold(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const BrandHeader(),
+          const SizedBox(height: 26),
+          Text(
+            _register ? 'Set up your business' : 'Welcome back',
+            style: const TextStyle(
+                fontSize: 30,
+                height: 1.12,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF142533)),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _register
+                ? 'Create an account on this device. No internet connection is needed, and a forgotten PIN cannot be reset.'
+                : 'Sign in with the username and PIN you created on this device.',
+            style: const TextStyle(
+                fontSize: 15, height: 1.45, color: Color(0xFF637184)),
+          ),
+          const SizedBox(height: 20),
+          FormCard(
+            child: Form(
+              key: _form,
+              child: Column(
+                children: [
+                  if (_register) ...[
+                    TextFormField(
+                      controller: _business,
+                      enabled: !_busy,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Business name',
+                        prefixIcon: Icon(Icons.storefront_outlined),
+                      ),
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Enter your business name'
+                          : null,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  TextFormField(
+                    controller: _username,
+                    enabled: !_busy,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.next,
+                    inputFormatters: [LengthLimitingTextInputFormatter(32)],
+                    decoration: const InputDecoration(
+                      labelText: 'Username',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: usernameError,
+                  ),
+                  const SizedBox(height: 14),
+                  PinField(
+                    controller: _pin,
+                    label: 'PIN',
+                    enabled: !_busy,
+                    helperText: _register ? '6–12 digits' : null,
+                    onSubmit: _register ? null : _submit,
+                  ),
+                  if (_register) ...[
+                    const SizedBox(height: 14),
+                    PinField(
+                      controller: _confirm,
+                      label: 'Confirm PIN',
+                      enabled: !_busy,
+                      validator: (value) =>
+                          value == _pin.text ? null : 'The PINs do not match.',
+                      onSubmit: _submit,
+                    ),
+                    ExpansionTile(
+                      enabled: !_busy,
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Optional business details'),
+                      children: [
+                        TextFormField(
+                          controller: _category,
+                          enabled: !_busy,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          decoration:
+                              const InputDecoration(labelText: 'Category'),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _location,
+                          enabled: !_busy,
+                          textCapitalization: TextCapitalization.words,
+                          decoration:
+                              const InputDecoration(labelText: 'Location'),
+                        ),
+                      ],
+                    ),
+                  ],
+                  InlineError(_error),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox.square(
+                            dimension: 22,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.4, color: Colors.white))
+                        : Text(_register ? 'Create account' : 'Sign in'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.hasAccounts) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : _switchMode,
+                child: Text(_register ? 'Back to sign in' : 'Create account'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          const Text(
+            'Business records are stored on this device only.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF637184), fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+}

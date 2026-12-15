@@ -1,0 +1,120 @@
+.reports .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.reports .report-export {
+  margin: -6px 0 16px;
+  flex-wrap: wrap;
+}
+.reports .filters {
+  padding: 16px 20px;
+  border-bottom: 1px solid #edf1ef;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.reports .filters label {
+  margin-top: 0;
+  min-width: 145px;
+  flex: 1 1 145px;
+  max-width: 220px;
+}
+.reports .filters .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 44px;
+}
+.reports .filters .check input {
+  margin: 0;
+}
+.reports .table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.reports table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.reports th,
+.reports td {
+  text-align: left;
+  padding: 12px 16px;
+  border-bottom: 1px solid #edf1ef;
+  white-space: nowrap;
+}
+.reports th {
+  color: #637184;
+  font-weight: 600;
+  background: #f8fbfa;
+}
+.reports td.num,
+.reports th.num {
+  text-align: right;
+}
+.reports tr:last-child td {
+  border-bottom: 0;
+}
+.reports tr.warn td {
+  background: #fff6f5;
+}
+.notif-row {
+  padding: 16px 20px;
+  border-bottom: 1px solid #edf1ef;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.notif-row.unread {
+  background: #f2fbf7;
+  border-left: 4px solid #008561;
+}
+.notif-row:last-child {
+  border-bottom: 0;
+}
+.notif-row p {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.notif-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.notif-kind {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #def7ed;
+  color: #00684e;
+}
+.notif-kind.LOW_STOCK,
+.notif-kind.OVERDUE_DEBT,
+.notif-kind.OVERDUE_BORROWING {
+  background: #ffe8e6;
+  color: #a33228;
+}
+.notif-kind.DAILY_SUMMARY {
+  background: #e6f0ff;
+  color: #1f4f99;
+}
+@media (max-width: 680px) {
+  .reports .filters {
+    padding: 14px;
+  }
+  .reports .filters label {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+}
