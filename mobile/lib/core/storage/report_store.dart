@@ -206,15 +206,16 @@ class ReportStore {
     final today = businessDate(_now());
     final rows = await _db.rawQuery('''
       WITH returned AS (
-        SELECT borrowing_id, SUM(quantity) AS total,
-               SUM(CASE WHEN condition = 'GOOD' THEN quantity ELSE 0 END) AS good,
-               SUM(CASE WHEN condition = 'DAMAGED' THEN quantity ELSE 0 END) AS damaged,
-               SUM(CASE WHEN condition = 'MISSING' THEN quantity ELSE 0 END) AS missing
+        SELECT borrowing_id, SUM(quantity_micros) AS total,
+               SUM(CASE WHEN condition = 'GOOD' THEN quantity_micros ELSE 0 END) AS good,
+               SUM(CASE WHEN condition = 'DAMAGED' THEN quantity_micros ELSE 0 END) AS damaged,
+               SUM(CASE WHEN condition = 'MISSING' THEN quantity_micros ELSE 0 END) AS missing
         FROM item_returns
         GROUP BY borrowing_id
       )
       SELECT b.id, b.item_id, b.customer_id, i.name AS item_name,
-             c.name AS customer_name, b.quantity, b.borrowed_at, b.due_date,
+             c.name AS customer_name, b.quantity_micros, b.unit,
+             b.borrowed_at, b.due_date,
              COALESCE(r.total, 0) AS returned,
              COALESCE(r.good, 0) AS returned_good,
              COALESCE(r.damaged, 0) AS returned_damaged,
@@ -223,7 +224,7 @@ class ReportStore {
       JOIN lending_items i ON i.id = b.item_id
       JOIN customers c ON c.id = b.customer_id
       LEFT JOIN returned r ON r.borrowing_id = b.id
-      WHERE b.quantity > COALESCE(r.total, 0)
+      WHERE b.quantity_micros > COALESCE(r.total, 0)
       ORDER BY b.due_date, b.borrowed_at, b.id
     ''');
 
@@ -234,16 +235,16 @@ class ReportStore {
     for (final row in rows) {
       // All recorded returns, even damaged or missing units, resolve the
       // corresponding part of the loan. Only GOOD units go back into stock.
-      final quantity = row['quantity'] as int;
+      final quantityMicros = row['quantity_micros'] as int;
       final returned = row['returned'] as int;
-      final outstanding = quantity - returned;
+      final outstandingMicros = quantityMicros - returned;
       final dueDate = row['due_date'] as String;
       final daysPastDue = today.difference(_parseDate(dueDate)).inDays;
       final overdue = daysPastDue > 0;
-      outstandingUnits += BigInt.from(outstanding);
+      outstandingUnits += BigInt.from(outstandingMicros);
       if (overdue) {
         overdueCount++;
-        overdueUnits += BigInt.from(outstanding);
+        overdueUnits += BigInt.from(outstandingMicros);
       }
       borrowings.add({
         'id': row['id'],
@@ -251,11 +252,12 @@ class ReportStore {
         'item_name': row['item_name'],
         'customer_id': row['customer_id'],
         'customer_name': row['customer_name'],
-        'quantity': quantity,
-        'returned_good': row['returned_good'],
-        'returned_damaged': row['returned_damaged'],
-        'returned_missing': row['returned_missing'],
-        'outstanding': outstanding,
+        'quantity': quantityValue(quantityMicros),
+        'unit': row['unit'],
+        'returned_good': quantityValue(row['returned_good'] as int),
+        'returned_damaged': quantityValue(row['returned_damaged'] as int),
+        'returned_missing': quantityValue(row['returned_missing'] as int),
+        'outstanding': quantityValue(outstandingMicros),
         'borrowed_on':
             businessDay(DateTime.parse(row['borrowed_at'] as String)),
         'due_date': dueDate,
@@ -276,8 +278,8 @@ class ReportStore {
       'totals': {
         'active_loans': borrowings.length,
         'overdue_loans': overdueCount,
-        'total_outstanding_units': outstandingUnits.toInt(),
-        'overdue_units': overdueUnits.toInt(),
+        'total_outstanding_units': quantityValue(outstandingUnits.toInt()),
+        'overdue_units': quantityValue(overdueUnits.toInt()),
       },
       'borrowings': borrowings,
     };

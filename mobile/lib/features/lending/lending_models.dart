@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/json.dart';
@@ -11,12 +12,18 @@ class LendingItem {
     required this.name,
     required this.total,
     required this.available,
+    required this.unit,
+    required this.unitPrice,
+    required this.totalValue,
   });
 
   final String id;
   final String name;
-  final int total;
-  final int available;
+  final num total;
+  final num available;
+  final String unit;
+  final String unitPrice;
+  final String totalValue;
 
   bool get allBorrowed => available == 0;
 
@@ -24,10 +31,19 @@ class LendingItem {
     return LendingItem(
       id: jsonString(json['id']),
       name: jsonString(json['name'], 'Item'),
-      total: jsonInt(json['total']),
-      available: jsonInt(json['available']),
+      total: jsonNum(json['total']),
+      available: jsonNum(json['available']),
+      unit: jsonString(json['unit'], 'item'),
+      unitPrice: jsonString(json['unit_price'], '0.00'),
+      totalValue: jsonString(json['total_value'], '0.00'),
     );
   }
+
+  String valueOf(num quantity) =>
+      (Decimal.parse(quantity.toString()) *
+              Decimal.parse(unitPrice.isEmpty ? '0' : unitPrice))
+          .round(scale: 2)
+          .toStringAsFixed(2);
 }
 
 class ItemReturnRecord {
@@ -37,13 +53,13 @@ class ItemReturnRecord {
     required this.createdAt,
   });
 
-  final int quantity;
+  final num quantity;
   final String condition;
   final String createdAt;
 
   factory ItemReturnRecord.fromJson(Map<String, dynamic> json) {
     return ItemReturnRecord(
-      quantity: jsonInt(json['quantity']),
+      quantity: jsonNum(json['quantity']),
       condition: jsonString(json['condition']),
       createdAt: jsonString(json['created_at']),
     );
@@ -58,6 +74,9 @@ class Borrowing {
     required this.customerId,
     required this.customer,
     required this.quantity,
+    required this.unit,
+    required this.unitPrice,
+    required this.amount,
     required this.condition,
     required this.borrowedOn,
     required this.dueDate,
@@ -71,11 +90,14 @@ class Borrowing {
   final String item;
   final String customerId;
   final String customer;
-  final int quantity;
+  final num quantity;
+  final String unit;
+  final String unitPrice;
+  final String amount;
   final String condition;
   final String borrowedOn;
   final String dueDate;
-  final int outstanding;
+  final num outstanding;
   final String status;
   final List<ItemReturnRecord> returns;
 
@@ -89,11 +111,14 @@ class Borrowing {
       item: jsonString(json['item'], 'Item'),
       customerId: jsonString(json['customer_id']),
       customer: jsonString(json['customer'], 'Customer'),
-      quantity: jsonInt(json['quantity']),
+      quantity: jsonNum(json['quantity']),
+      unit: jsonString(json['unit'], 'item'),
+      unitPrice: jsonString(json['unit_price'], '0.00'),
+      amount: jsonString(json['amount'], '0.00'),
       condition: jsonString(json['condition']),
       borrowedOn: jsonString(json['borrowed_on']),
       dueDate: jsonString(json['due_date']),
-      outstanding: jsonInt(json['outstanding']),
+      outstanding: jsonNum(json['outstanding']),
       status: jsonString(json['status']),
       returns: jsonList(json['returns'])
           .whereType<Map>()
@@ -132,12 +157,14 @@ Future<LendingItem> saveLendingItem(
   WidgetRef ref, {
   String? id,
   required String name,
-  required int total,
+  required Object? total,
+  String unit = 'item',
+  Object? unitPrice = '0',
 }) async {
   final data = await ref
       .read(localStoreProvider)
       .lending
-      .saveItem(id: id, name: name, total: total);
+      .saveItem(id: id, name: name, total: total, unit: unit, unitPrice: unitPrice);
   _refreshLendingInsights(ref);
   return LendingItem.fromJson(data);
 }
@@ -146,8 +173,8 @@ Future<void> borrowItems(
   WidgetRef ref, {
   required String itemId,
   required String customerId,
-  required int quantity,
-  required DateTime dueDate,
+  required Object? quantity,
+  required DateTime? dueDate,
   required String condition,
 }) async {
   await ref.read(localStoreProvider).lending.borrow(
@@ -163,7 +190,7 @@ Future<void> borrowItems(
 Future<void> returnBorrowedItems(
   WidgetRef ref, {
   required String borrowingId,
-  required int quantity,
+  required Object? quantity,
   required String condition,
 }) async {
   await ref.read(localStoreProvider).lending.recordReturn(

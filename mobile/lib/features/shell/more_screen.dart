@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/ui.dart';
 import '../../screens/auth_widgets.dart';
@@ -23,7 +24,7 @@ class MoreScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Sign out?'),
         content: const Text(
-          'Your records will stay on this device. You’ll need your username and PIN to sign in again.',
+          'Your records will stay on this device. You’ll need your PIN or enabled biometric sign-in to open them again.',
         ),
         actions: [
           TextButton(
@@ -206,6 +207,8 @@ class MoreScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
+          const BiometricSignInSetting(),
+          const SizedBox(height: 16),
           Card(
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -283,6 +286,103 @@ class MoreScreen extends ConsumerWidget {
   }
 }
 
+class BiometricSignInSetting extends ConsumerStatefulWidget {
+  const BiometricSignInSetting({super.key});
+
+  @override
+  ConsumerState<BiometricSignInSetting> createState() =>
+      _BiometricSignInSettingState();
+}
+
+class _BiometricSignInSettingState
+    extends ConsumerState<BiometricSignInSetting> {
+  bool _busy = false;
+
+  Future<String?> _requestPin() async {
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Verify your PIN'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(12),
+            ],
+            decoration: const InputDecoration(labelText: 'Current PIN'),
+            onSubmitted: (value) => Navigator.of(context).pop(value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _setEnabled(bool enabled) async {
+    final pin = await _requestPin();
+    if (!mounted || pin == null) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(sessionProvider.notifier)
+          .setBiometrics(enabled: enabled, currentPin: pin);
+      if (mounted) {
+        showMessageSnack(
+          context,
+          enabled
+              ? 'Biometric sign-in is enabled.'
+              : 'Biometric sign-in is disabled.',
+        );
+      }
+    } catch (error) {
+      if (mounted) showErrorSnack(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    final enabled =
+        session is SessionSignedIn && session.profile.biometricsEnabled;
+    final canEnable = session is SessionSignedIn &&
+        !session.profile.needsPinUpgrade;
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: SwitchListTile.adaptive(
+        secondary: const Icon(Icons.fingerprint),
+        title: const Text(
+          'Biometric sign-in',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: const Text(
+          'Use fingerprint or face unlock. Your LipaTrack PIN remains available.',
+        ),
+        value: enabled,
+        onChanged: _busy || !canEnable ? null : _setEnabled,
+      ),
+    );
+  }
+}
+
 class ChangePinForm extends ConsumerStatefulWidget {
   const ChangePinForm({super.key});
 
@@ -341,7 +441,7 @@ class _ChangePinFormState extends ConsumerState<ChangePinForm> {
           PinField(
               controller: _next,
               label: 'New PIN',
-              helperText: '6–12 digits',
+              helperText: 'Four digits',
               enabled: !_busy),
           const SizedBox(height: 12),
           PinField(

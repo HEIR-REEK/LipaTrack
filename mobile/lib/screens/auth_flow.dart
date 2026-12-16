@@ -8,9 +8,14 @@ import '../features/auth/session.dart';
 import 'auth_widgets.dart';
 
 class AuthFlow extends ConsumerStatefulWidget {
-  const AuthFlow({required this.hasAccounts, super.key});
+  const AuthFlow({
+    required this.hasAccounts,
+    this.accountAccess,
+    super.key,
+  });
 
   final bool hasAccounts;
+  final LocalAccountAccess? accountAccess;
 
   @override
   ConsumerState<AuthFlow> createState() => _AuthFlowState();
@@ -24,9 +29,11 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
   final _business = TextEditingController();
   final _category = TextEditingController();
   final _location = TextEditingController();
-  late bool _register = !widget.hasAccounts;
+  late final bool _register = !widget.hasAccounts;
   bool _busy = false;
   String _error = '';
+
+  bool get _pinOnly => !_register && widget.accountAccess?.accountCount == 1;
 
   @override
   void dispose() {
@@ -41,16 +48,6 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
       controller.dispose();
     }
     super.dispose();
-  }
-
-  void _switchMode() {
-    _form.currentState?.reset();
-    _pin.clear();
-    _confirm.clear();
-    setState(() {
-      _register = !_register;
-      _error = '';
-    });
   }
 
   Future<void> _submit() async {
@@ -70,9 +67,26 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
           category: _category.text,
           location: _location.text,
         );
+      } else if (_pinOnly) {
+        await session.loginWithPin(_pin.text);
       } else {
         await session.login(_username.text, _pin.text);
       }
+    } catch (error) {
+      if (mounted) setState(() => _error = readableError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _loginBiometrically() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      await ref.read(sessionProvider.notifier).loginBiometrically();
     } catch (error) {
       if (mounted) setState(() => _error = readableError(error));
     } finally {
@@ -100,7 +114,9 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
           Text(
             _register
                 ? 'Create an account on this device. No internet connection is needed, and a forgotten PIN cannot be reset.'
-                : 'Sign in with the username and PIN you created on this device.',
+                : _pinOnly
+                    ? 'Enter your PIN to open your business on this device.'
+                    : 'Sign in with the username and PIN you created on this device.',
             style: const TextStyle(
                 fontSize: 15, height: 1.45, color: Color(0xFF637184)),
           ),
@@ -126,24 +142,57 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
                     ),
                     const SizedBox(height: 14),
                   ],
-                  TextFormField(
-                    controller: _username,
-                    enabled: !_busy,
-                    autocorrect: false,
-                    textInputAction: TextInputAction.next,
-                    inputFormatters: [LengthLimitingTextInputFormatter(32)],
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: Icon(Icons.person_outline),
+                  if (_pinOnly) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3F7F5),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.accountAccess?.username ?? '',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF142533),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            widget.accountAccess?.businessName ?? '',
+                            style: const TextStyle(
+                              color: Color(0xFF637184),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    validator: usernameError,
-                  ),
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 14),
+                  ] else ...[
+                    TextFormField(
+                      controller: _username,
+                      enabled: !_busy,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [LengthLimitingTextInputFormatter(32)],
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        prefixIcon: Icon(Icons.person_outline),
+                      ),
+                      validator: usernameError,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   PinField(
                     controller: _pin,
                     label: 'PIN',
                     enabled: !_busy,
-                    helperText: _register ? '6–12 digits' : null,
+                    helperText: _register ? 'Four digits' : null,
+                    validator: _register ? pinError : signInPinError,
                     onSubmit: _register ? null : _submit,
                   ),
                   if (_register) ...[
@@ -195,12 +244,15 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
               ),
             ),
           ),
-          if (widget.hasAccounts) ...[
+          if (!_register &&
+              widget.accountAccess?.biometricsEnabled == true) ...[
             const SizedBox(height: 8),
-            Center(
-              child: TextButton(
-                onPressed: _busy ? null : _switchMode,
-                child: Text(_register ? 'Back to sign in' : 'Create account'),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _loginBiometrically,
+              icon: const Icon(Icons.fingerprint),
+              label: const Text('Sign in with biometrics'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
               ),
             ),
           ],

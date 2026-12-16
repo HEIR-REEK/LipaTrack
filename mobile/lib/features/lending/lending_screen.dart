@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/formatting.dart';
 import '../../core/ui.dart';
+import '../../theme.dart';
 import 'borrow_item_screen.dart';
 import 'borrowing_detail_sheet.dart';
 import 'lending_item_form_screen.dart';
@@ -75,7 +76,7 @@ class _LendingScreenState extends ConsumerState<LendingScreen> {
       initialIndex: widget.initialTab.clamp(0, 1),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Items lent'),
+          title: const Text('Lending book'),
           actions: [
             IconButton(
               tooltip: 'Refresh',
@@ -85,8 +86,8 @@ class _LendingScreenState extends ConsumerState<LendingScreen> {
           ],
           bottom: const TabBar(
             tabs: [
-              Tab(text: 'Items you have'),
-              Tab(text: 'Items lent'),
+              Tab(text: 'Catalogue'),
+              Tab(text: 'Loans'),
             ],
           ),
         ),
@@ -143,8 +144,7 @@ class _ItemsTab extends ConsumerWidget {
             icon: Icons.inventory_2_outlined,
             title: 'No lending items yet',
             message:
-                'Add the reusable items your business lends out, such as gas '
-                'cylinders, crates or tools.',
+                'Add an item with its measurement and unit price. Set the amount each time you record a loan.',
             action: canManage
                 ? FilledButton.tonal(
                     onPressed: onAdd,
@@ -161,11 +161,51 @@ class _ItemsTab extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
             children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [brandDark, brandGreen],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(23),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(Icons.swap_horiz_rounded, color: accentLime, size: 25),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${items.length} saved ${items.length == 1 ? 'item' : 'items'}',
+                            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 3),
+                          const Text('Tap an item to record a loan',
+                            style: TextStyle(color: Color(0xFFD1E7DC), fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.arrow_outward_rounded, color: accentLime, size: 20),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
               Card(
                 elevation: 0,
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: cardBorder),
                 ),
                 child: Column(
                   children: [
@@ -174,31 +214,21 @@ class _ItemsTab extends ConsumerWidget {
                       ListTile(
                         onTap: () => onBorrow(items[i]),
                         leading: CircleAvatar(
-                          backgroundColor: items[i].allBorrowed
-                              ? const Color(0xFFFFF1D6)
-                              : const Color(0xFFDEF7ED),
-                          foregroundColor: items[i].allBorrowed
-                              ? const Color(0xFF8A5A00)
-                              : const Color(0xFF00684E),
-                          child:
-                              const Icon(Icons.inventory_2_outlined, size: 19),
+                          backgroundColor: const Color(0xFFDEF7ED),
+                          foregroundColor: const Color(0xFF00684E),
+                          child: const Icon(Icons.inventory_2_rounded, size: 19),
                         ),
                         title: Text(
                           items[i].name,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          '${items[i].available} available of ${items[i].total}',
+                          '${items[i].unit} · ${formatKsh(items[i].unitPrice)} per ${items[i].unit}',
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            StatusPill(
-                              items[i].allBorrowed ? 'All out' : 'Available',
-                              tone: items[i].allBorrowed
-                                  ? PillTone.amber
-                                  : PillTone.green,
-                            ),
+                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF637184)),
                             if (canManage)
                               PopupMenuButton<String>(
                                 tooltip: 'Manage item',
@@ -339,11 +369,12 @@ class _BorrowingsTabState extends ConsumerState<_BorrowingsTab> {
                             if (visible[i].isComplete)
                               'Returned'
                             else
-                              '${visible[i].outstanding} still out',
+                              '${formatQuantity(visible[i].outstanding.toString())} '
+                                  '${visible[i].unit} still out',
                             if (visible[i].isOverdue)
                               'Overdue'
                             else if (!visible[i].isComplete)
-                              'Due ${formatDay(visible[i].dueDate)}',
+                              visible[i].dueDate.isEmpty ? 'No return date' : 'Due ${formatDay(visible[i].dueDate)}',
                           ].join(' · ')),
                           trailing: const Icon(Icons.chevron_right),
                         ),

@@ -44,6 +44,9 @@ int scaledUnits(
 String moneyText(int cents) =>
     Decimal.fromInt(cents).shift(-2).toStringAsFixed(2);
 String qtyText(int micros) => Decimal.fromInt(micros).shift(-6).toString();
+num quantityValue(int micros) => micros % 1000000 == 0
+    ? micros ~/ 1000000
+    : Decimal.fromInt(micros).shift(-6).toDouble();
 
 /// UTC, to consistent millisecond precision so that date ranges order as text.
 String timestamp(DateTime time) => DateTime.fromMillisecondsSinceEpoch(

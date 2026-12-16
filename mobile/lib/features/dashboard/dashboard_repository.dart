@@ -8,6 +8,8 @@ import '../notifications/notification.dart';
 class DashboardData {
   const DashboardData({
     required this.salesTotal,
+    this.salesCash = '0.00',
+    this.salesCredit = '0.00',
     required this.moneyOwed,
     required this.overduePayments,
     required this.itemsOut,
@@ -16,9 +18,11 @@ class DashboardData {
   });
 
   final String salesTotal;
+  final String salesCash;
+  final String salesCredit;
   final String moneyOwed;
   final int overduePayments;
-  final int itemsOut;
+  final num itemsOut;
   final int overdueReturns;
   final int lowStockCount;
 
@@ -27,9 +31,11 @@ class DashboardData {
     final debts = jsonMap(json['outstanding_debts']);
     return DashboardData(
       salesTotal: jsonString(sales['total'], '0'),
+      salesCash: jsonString(sales['cash'], '0'),
+      salesCredit: jsonString(sales['credit'], '0'),
       moneyOwed: jsonString(debts['total'], '0'),
       overduePayments: jsonInt(debts['overdue_count']),
-      itemsOut: jsonInt(json['items_out_count']),
+      itemsOut: jsonNum(json['items_out_count']),
       overdueReturns: jsonInt(json['overdue_borrowings_count']),
       lowStockCount: jsonInt(json['low_stock_count']),
     );

@@ -1,7 +1,7 @@
 name: lipatrack_mobile
 description: Offline LipaTrack app for Kenyan small businesses.
 publish_to: "none"
-version: 0.3.0+3
+version: 0.3.1+4
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

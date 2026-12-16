@@ -8,6 +8,7 @@ import { Inventory } from "./Inventory";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
+import { AppNavigation } from "./AppNavigation";
 import { AuthForm } from "./AuthForm";
 import { Dashboard } from "./Dashboard";
 import { Account } from "./Account";
@@ -59,19 +60,16 @@ function Page({ page }: { page: string }) {
 function App() {
   const page = useLocation().pathname.slice(1);
   const signedIn = !AUTH_PAGES.includes(page);
+  if (!signedIn) return <Page page={page} />;
   return (
-    <>
-      {signedIn && (
-        <div className="offline-shell">
-          <OfflineBar
-            onSynced={() =>
-              window.dispatchEvent(new Event("lipatrack-synced"))
-            }
-          />
-        </div>
-      )}
+    <AppNavigation
+      page={page}
+      offlineBar={
+        <OfflineBar onSynced={() => window.dispatchEvent(new Event("lipatrack-synced"))} />
+      }
+    >
       <Page page={page} />
-    </>
+    </AppNavigation>
   );
 }
 createRoot(document.getElementById("root")!).render(

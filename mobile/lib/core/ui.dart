@@ -8,6 +8,9 @@ import 'local_data_exception.dart';
 
 String readableError(Object error) {
   if (error is LocalDataException) return error.message;
+  if (error is PlatformException) {
+    return error.message ?? 'Phone contacts could not be opened. Check that a contacts app is available.';
+  }
   if (error is DatabaseException) {
     return 'Could not access the on-device database.';
   }

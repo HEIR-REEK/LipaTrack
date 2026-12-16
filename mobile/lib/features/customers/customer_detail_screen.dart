@@ -295,8 +295,9 @@ class _ProfileBody extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
-                      '${profile.borrowings[i].outstanding} of '
-                      '${profile.borrowings[i].quantity} out · due '
+                      '${formatQuantity(profile.borrowings[i].outstanding.toString())} of '
+                      '${formatQuantity(profile.borrowings[i].quantity.toString())} '
+                      '${profile.borrowings[i].unit} out · due '
                       '${formatDay(profile.borrowings[i].dueDate)}',
                     ),
                     trailing: StatusPill(

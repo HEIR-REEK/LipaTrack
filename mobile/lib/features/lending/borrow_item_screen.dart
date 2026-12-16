@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:decimal/decimal.dart';
 
 import '../../core/formatting.dart';
 import '../../core/storage/storage_values.dart';
@@ -28,7 +29,7 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
   final _condition = TextEditingController(text: 'Good');
   late String? _itemId = widget.item?.id;
   late Customer? _customer = widget.customer;
-  late DateTime _due = _today.add(const Duration(days: 7));
+  DateTime? _due;
   bool _saving = false;
 
   DateTime get _today {
@@ -59,7 +60,7 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
     final today = _today;
     final date = await showDatePicker(
       context: context,
-      initialDate: _due.isBefore(today) ? today : _due,
+      initialDate: (_due ?? today.add(const Duration(days: 7))).isBefore(today) ? today : (_due ?? today.add(const Duration(days: 7))),
       firstDate: today,
       lastDate: DateTime(today.year + 5, 12, 31),
       helpText: 'When should they bring it back?',
@@ -79,7 +80,7 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
       return;
     }
     if (_form.currentState?.validate() != true) return;
-    final quantity = int.parse(_quantity.text.trim());
+    final quantity = _quantity.text.trim();
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
@@ -117,10 +118,9 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
         value: async,
         onRetry: () => ref.invalidate(lendingItemsProvider),
         builder: (items) {
-          final available = items.where((item) => item.available > 0).toList();
-          final selected =
-              available.where((item) => item.id == _itemId).firstOrNull ??
-                  (available.length == 1 ? available.single : null);
+          final available = items;
+          final selected = available.where((item) => item.id == _itemId).firstOrNull ??
+              (available.length == 1 ? available.single : null);
           return Form(
             key: _form,
             child: ListView(
@@ -164,7 +164,8 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
                               DropdownMenuItem(
                                 value: item.id,
                                 child: Text(
-                                    '${item.name} (${item.available} ready)',
+                                    '${item.name} '
+                                    'KSh ${item.unitPrice} / ${item.unit}',
                                     overflow: TextOverflow.ellipsis),
                               ),
                           ],
@@ -178,8 +179,8 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Text(
                               items.isEmpty
-                                  ? 'No items added yet.'
-                                  : 'All your items are out right now.',
+                                  ? 'No items in your catalogue yet.'
+                                  : 'Choose an item from your catalogue.',
                               style: const TextStyle(color: muted)),
                         ),
                       if (canAdd)
@@ -194,19 +195,33 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
                         TextFormField(
                           controller: _quantity,
                           enabled: !_saving,
-                          keyboardType: TextInputType.number,
-                          decoration:
-                              const InputDecoration(labelText: 'How many?'),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'How many ${selected.unit}?',
+                          ),
                           validator: (value) {
-                            final count = int.tryParse(value?.trim() ?? '');
-                            if (count == null || count < 1) {
-                              return 'Enter a whole number of items.';
+                            final raw = value?.trim() ?? '';
+                            final count = Decimal.tryParse(raw);
+                            if (count == null || count <= Decimal.zero) {
+                              return 'Enter a quantity greater than zero.';
                             }
-                            if (count > selected.available) {
-                              return 'Only ${selected.available} available.';
+                            if (!count.shift(6).isInteger) {
+                              return 'Use up to 6 decimal places.';
                             }
                             return null;
                           },
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Estimated value at KSh ${selected.unitPrice} per ${selected.unit}: ${formatKsh(selected.valueOf(
+                            num.tryParse(_quantity.text.trim()) ?? 0,
+                          ))}',
+                          style: const TextStyle(
+                            color: Color(0xFF637184),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
@@ -225,14 +240,19 @@ class _BorrowItemScreenState extends ConsumerState<BorrowItemScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SectionTitle('3. When should it come back?'),
+                      const SectionTitle('3. Return date (optional)'),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
                         style: _fieldButton,
                         onPressed: _saving ? null : _pickDate,
                         icon: const Icon(Icons.event_outlined),
-                        label: Text('Return by ${formatDay(apiDate(_due))}'),
+                        label: Text(_due == null ? 'Add an expected return date' : 'Return by ${formatDay(apiDate(_due!))}'),
                       ),
+                      if (_due != null)
+                        Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                          onPressed: _saving ? null : () => setState(() => _due = null),
+                          icon: const Icon(Icons.close, size: 18), label: const Text('No return date'),
+                        )),
                     ],
                   ),
                 ),

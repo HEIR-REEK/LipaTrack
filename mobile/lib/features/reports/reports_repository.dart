@@ -256,6 +256,7 @@ class ReportBorrowing {
     required this.customerName,
     required this.itemName,
     required this.quantity,
+    required this.unit,
     required this.outstanding,
     required this.dueDate,
     required this.overdue,
@@ -269,30 +270,32 @@ class ReportBorrowing {
   final String id;
   final String customerName;
   final String itemName;
-  final int quantity;
-  final int outstanding;
+  final num quantity;
+  final String unit;
+  final num outstanding;
   final String dueDate;
   final bool overdue;
   final int daysOverdue;
   final String status;
-  final int returnedGood;
-  final int returnedDamaged;
-  final int returnedMissing;
+  final num returnedGood;
+  final num returnedDamaged;
+  final num returnedMissing;
 
   factory ReportBorrowing.fromJson(Map<String, dynamic> json) {
     return ReportBorrowing(
       id: jsonString(json['id']),
       customerName: jsonString(json['customer_name'], 'Customer'),
       itemName: jsonString(json['item_name']),
-      quantity: jsonInt(json['quantity']),
-      outstanding: jsonInt(json['outstanding']),
+      quantity: jsonNum(json['quantity']),
+      unit: jsonString(json['unit'], 'item'),
+      outstanding: jsonNum(json['outstanding']),
       dueDate: jsonString(json['due_date']),
       overdue: jsonBool(json['overdue']),
       daysOverdue: jsonInt(json['days_overdue']),
       status: jsonString(json['status']),
-      returnedGood: jsonInt(json['returned_good']),
-      returnedDamaged: jsonInt(json['returned_damaged']),
-      returnedMissing: jsonInt(json['returned_missing']),
+      returnedGood: jsonNum(json['returned_good']),
+      returnedDamaged: jsonNum(json['returned_damaged']),
+      returnedMissing: jsonNum(json['returned_missing']),
     );
   }
 }
@@ -308,8 +311,8 @@ class BorrowingsReport {
 
   final int activeLoans;
   final int overdueLoans;
-  final int totalOutstandingUnits;
-  final int overdueUnits;
+  final num totalOutstandingUnits;
+  final num overdueUnits;
   final List<ReportBorrowing> borrowings;
 
   factory BorrowingsReport.fromJson(Map<String, dynamic> json) {
@@ -317,8 +320,8 @@ class BorrowingsReport {
     return BorrowingsReport(
       activeLoans: jsonInt(totals['active_loans']),
       overdueLoans: jsonInt(totals['overdue_loans']),
-      totalOutstandingUnits: jsonInt(totals['total_outstanding_units']),
-      overdueUnits: jsonInt(totals['overdue_units']),
+      totalOutstandingUnits: jsonNum(totals['total_outstanding_units']),
+      overdueUnits: jsonNum(totals['overdue_units']),
       borrowings: jsonList(json['borrowings'])
           .whereType<Map>()
           .map(

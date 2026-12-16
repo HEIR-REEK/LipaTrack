@@ -454,8 +454,14 @@ class _BorrowingsTab extends ConsumerWidget {
             rows: [
               ('Active loans', '${report.activeLoans}'),
               ('Overdue loans', '${report.overdueLoans}'),
-              ('Units still out', '${report.totalOutstandingUnits}'),
-              ('Overdue units', '${report.overdueUnits}'),
+              (
+                'Quantity still out',
+                formatQuantity(report.totalOutstandingUnits.toString()),
+              ),
+              (
+                'Overdue quantity',
+                formatQuantity(report.overdueUnits.toString()),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -486,8 +492,9 @@ class _BorrowingsTab extends ConsumerWidget {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        '${report.borrowings[i].outstanding} of '
-                        '${report.borrowings[i].quantity} out · due '
+                        '${formatQuantity(report.borrowings[i].outstanding.toString())} of '
+                        '${formatQuantity(report.borrowings[i].quantity.toString())} '
+                        '${report.borrowings[i].unit} out · due '
                         '${formatDay(report.borrowings[i].dueDate)}'
                         '${report.borrowings[i].overdue ? ' · ${report.borrowings[i].daysOverdue} days overdue' : ''}',
                       ),

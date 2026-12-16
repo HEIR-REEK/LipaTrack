@@ -12,6 +12,11 @@ int jsonInt(dynamic value, [int fallback = 0]) {
   return int.tryParse('$value') ?? fallback;
 }
 
+num jsonNum(dynamic value, [num fallback = 0]) {
+  if (value is num) return value;
+  return num.tryParse('$value') ?? fallback;
+}
+
 bool jsonBool(dynamic value, [bool fallback = false]) {
   if (value is bool) return value;
   if (value is num) return value != 0;

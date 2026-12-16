@@ -6,7 +6,6 @@ import 'package:lipatrack_mobile/core/storage/business_store.dart';
 import 'package:lipatrack_mobile/core/storage/insights_store.dart';
 import 'package:lipatrack_mobile/core/storage/inventory_store.dart';
 import 'package:lipatrack_mobile/core/storage/ledger_store.dart';
-import 'package:lipatrack_mobile/core/storage/lending_store.dart';
 import 'package:lipatrack_mobile/core/storage/local_database.dart';
 import 'package:lipatrack_mobile/core/storage/storage_values.dart';
 import 'package:lipatrack_mobile/features/auth/local_accounts.dart';
@@ -23,6 +22,36 @@ const _v1Debts = '''CREATE TABLE debts (
   paid_cents INTEGER NOT NULL DEFAULT 0 CHECK(paid_cents BETWEEN 0 AND original_cents),
   created_at TEXT NOT NULL
 )''';
+const _v1LendingSchema = <String>[
+  '''CREATE TABLE lending_items (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    total INTEGER NOT NULL CHECK(total BETWEEN 1 AND 2147483647),
+    available INTEGER NOT NULL CHECK(available BETWEEN 0 AND total)
+  )''',
+  '''CREATE TABLE borrowings (
+    id INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL REFERENCES lending_items(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 2147483647),
+    condition TEXT NOT NULL DEFAULT 'Good',
+    due_date TEXT NOT NULL,
+    borrowed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT ''
+  )''',
+  'CREATE INDEX borrowings_customer ON borrowings(customer_id)',
+  'CREATE INDEX borrowings_due ON borrowings(due_date)',
+  '''CREATE TABLE item_returns (
+    id INTEGER PRIMARY KEY,
+    borrowing_id INTEGER NOT NULL REFERENCES borrowings(id),
+    quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 2147483647),
+    condition TEXT NOT NULL CHECK(condition IN ('GOOD', 'DAMAGED', 'MISSING')),
+    returned_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT ''
+  )''',
+  'CREATE INDEX item_returns_borrowing ON item_returns(borrowing_id)',
+];
 
 Future<Map<String, List<Row>>> _snapshot(
         Database db, List<String> tables) async =>
@@ -59,7 +88,7 @@ void main() {
       () async {
     final business = await openBusiness();
     final db = await businessDb();
-    expect(await db.getVersion(), 2);
+    expect(await db.getVersion(), 3);
     final ledger = business.ledger;
     final customer = (await ledger.saveCustomer(name: 'Amina'))['id'];
     final product = await business.inventory.createProduct(
@@ -268,7 +297,8 @@ void main() {
     );
   });
 
-  test('upgrading v1 preserves IDs, payments, notifications and foreign keys',
+  test(
+      'upgrading v1 preserves records and converts lending data to fixed units',
       () async {
     final accounts = await LocalAccounts.open(factory);
     addTearDown(accounts.close);
@@ -276,7 +306,7 @@ void main() {
       ...inventorySchema,
       for (final sql in ledgerSchema)
         sql.startsWith('CREATE TABLE debts (') ? _v1Debts : sql,
-      ...lendingSchema,
+      ..._v1LendingSchema,
       ...insightsSchema,
     ]);
     expect(await legacy.getVersion(), 1);
@@ -286,6 +316,28 @@ void main() {
     try {
       await legacy
           .insert('customers', {'id': 7, 'name': 'Amina', 'created_at': at});
+      await legacy.insert('lending_items', {
+        'id': 19,
+        'name': 'Rice',
+        'total': 10,
+        'available': 4,
+      });
+      await legacy.insert('borrowings', {
+        'id': 20,
+        'item_id': 19,
+        'customer_id': 7,
+        'quantity': 6,
+        'condition': 'Good',
+        'due_date': today,
+        'borrowed_at': at,
+      });
+      await legacy.insert('item_returns', {
+        'id': 21,
+        'borrowing_id': 20,
+        'quantity': 2,
+        'condition': 'GOOD',
+        'returned_at': at,
+      });
       await legacy.insert('sales', {
         'id': 43,
         'customer_id': 7,
@@ -338,10 +390,10 @@ void main() {
 
     final business = await openBusiness();
     final db = await businessDb();
-    expect(await db.getVersion(), 2);
+    expect(await db.getVersion(), 3);
     final accountDb = await factory
         .openDatabase(path.join(directory.path, 'lipatrack_accounts.sqlite'));
-    expect(await accountDb.getVersion(), 1);
+    expect(await accountDb.getVersion(), 2);
     expect(await _snapshot(db, tables), {
       ...before,
       'debts': [
@@ -354,6 +406,14 @@ void main() {
       ],
     });
     expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+    expect((await db.query('lending_items')).single['total_micros'], 10000000);
+    expect(
+        (await db.query('lending_items')).single['available_micros'], 4000000);
+    expect((await db.query('borrowings')).single['quantity_micros'], 6000000);
+    expect((await db.query('item_returns')).single['quantity_micros'], 2000000);
+    final oldBorrowing = (await business.lending.listBorrowings()).single;
+    expect(oldBorrowing['outstanding'], 4);
+    expect(oldBorrowing['unit'], 'item');
     expect(
         (await db.rawQuery('PRAGMA foreign_keys')).single['foreign_keys'], 1);
     await expectLater(db.delete('payments', where: 'id = 301'),

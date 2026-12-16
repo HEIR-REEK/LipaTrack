@@ -67,8 +67,12 @@ class InsightsStore {
         'total_customers': await _count(txn, 'SELECT COUNT(*) FROM customers'),
         'low_stock_count': await _count(txn,
             'SELECT COUNT(*) FROM products WHERE stock_micros <= threshold_micros'),
-        'items_out_count': borrowings.fold<int>(
-            0, (total, row) => total + (row['outstanding'] as int)),
+        'items_out_count': quantityValue(
+          borrowings.fold<int>(
+            0,
+            (total, row) => total + (row['outstanding_micros'] as int),
+          ),
+        ),
         'overdue_borrowings_count': borrowings
             .where((row) => (row['due_date'] as String).compareTo(day) < 0)
             .length,
@@ -216,11 +220,11 @@ class InsightsStore {
       db.rawQuery('''
     WITH amounts AS (
       SELECT b.id, b.due_date, i.name AS item, c.name AS customer,
-        b.quantity - COALESCE((SELECT SUM(r.quantity) FROM item_returns r WHERE r.borrowing_id = b.id), 0) AS outstanding
+        b.quantity_micros - COALESCE((SELECT SUM(r.quantity_micros) FROM item_returns r WHERE r.borrowing_id = b.id), 0) AS outstanding_micros
       FROM borrowings b JOIN lending_items i ON i.id = b.item_id
       JOIN customers c ON c.id = b.customer_id
     )
-    SELECT * FROM amounts WHERE outstanding > 0
+    SELECT * FROM amounts WHERE outstanding_micros > 0
   ''');
 
   Future<({int count, BigInt cash, BigInt credit})> _salesToday(

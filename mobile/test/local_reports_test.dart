@@ -215,20 +215,20 @@ void main() {
       () async {
     final item = await db.insert('lending_items', {
       'name': 'Crates',
-      'total': 20,
-      'available': 8,
+      'total_micros': 20000000,
+      'available_micros': 8000000,
     });
     Future<int> loan(String due, int quantity) => db.insert('borrowings', {
           'item_id': item,
           'customer_id': customer,
-          'quantity': quantity,
+          'quantity_micros': quantity * 1000000,
           'due_date': due,
           'borrowed_at': '2026-10-25T10:30:00.000Z',
         });
     Future<void> returned(int id, int quantity, String condition) async {
       await db.insert('item_returns', {
         'borrowing_id': id,
-        'quantity': quantity,
+        'quantity_micros': quantity * 1000000,
         'condition': condition,
         'returned_at': '2026-10-26T09:00:00.000Z',
       });

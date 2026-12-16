@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/local_data_exception.dart';
@@ -17,9 +18,10 @@ class SessionLoading extends SessionState {
 }
 
 class SessionSignedOut extends SessionState {
-  const SessionSignedOut({required this.hasAccounts});
+  const SessionSignedOut({required this.access});
 
-  final bool hasAccounts;
+  final LocalAccountAccess access;
+  bool get hasAccounts => access.accountCount > 0;
 }
 
 class SessionUnavailable extends SessionState {
@@ -36,6 +38,8 @@ class SessionSignedIn extends SessionState {
 
 final localDatabaseFactoryProvider =
     Provider<DatabaseFactory>((ref) => databaseFactory);
+final localAuthenticationProvider =
+    Provider<LocalAuthentication>((ref) => LocalAuthentication());
 final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
@@ -82,8 +86,8 @@ class SessionController extends Notifier<SessionState> {
         return;
       }
       _accounts = accounts;
-      final hasAccounts = await accounts.hasAccounts();
-      if (!_disposed) state = SessionSignedOut(hasAccounts: hasAccounts);
+      final access = await accounts.access();
+      if (!_disposed) state = SessionSignedOut(access: access);
     } catch (_) {
       if (!_disposed) state = const SessionUnavailable();
     }
@@ -91,6 +95,23 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> login(String username, String pin) =>
       _signIn((accounts) => accounts.login(username, pin));
+
+  Future<void> loginWithPin(String pin) =>
+      _signIn((accounts) => accounts.loginWithPin(pin));
+
+  Future<void> loginBiometrically() async {
+    final authentication = ref.read(localAuthenticationProvider);
+    await _authenticateBiometrically(authentication);
+    await _signIn((accounts) async {
+      final profile = await accounts.biometricProfile();
+      if (profile == null) {
+        throw const LocalDataException(
+          'Biometric sign-in is not enabled for this local account.',
+        );
+      }
+      return profile;
+    });
+  }
 
   Future<void> register({
     required String username,
@@ -132,7 +153,27 @@ class SessionController extends Notifier<SessionState> {
     if (session is! SessionSignedIn) {
       throw const LocalDataException('Sign in to change your PIN.');
     }
-    await _accounts!.changePin(session.profile.id, current, next);
+    final profile =
+        await _accounts!.changePin(session.profile.id, current, next);
+    state = SessionSignedIn(profile, session.store);
+  }
+
+  Future<void> setBiometrics({
+    required bool enabled,
+    required String currentPin,
+  }) async {
+    final session = state;
+    if (session is! SessionSignedIn) {
+      throw const LocalDataException(
+          'Sign in to change biometric sign-in settings.');
+    }
+    await _accounts!.verifyCurrentPin(session.profile.id, currentPin);
+    if (enabled) {
+      await _authenticateBiometrically(ref.read(localAuthenticationProvider));
+    }
+    final profile =
+        await _accounts!.setBiometrics(session.profile.id, enabled);
+    state = SessionSignedIn(profile, session.store);
   }
 
   Future<void> logout() async {
@@ -142,9 +183,30 @@ class SessionController extends Notifier<SessionState> {
     state = const SessionLoading();
     try {
       await store.close();
-      if (!_disposed) state = const SessionSignedOut(hasAccounts: true);
+      if (!_disposed) {
+        state = SessionSignedOut(access: await _accounts!.access());
+      }
     } catch (_) {
       if (!_disposed) state = const SessionUnavailable();
+    }
+  }
+
+  Future<void> _authenticateBiometrically(
+      LocalAuthentication authentication) async {
+    final supported = await authentication.canCheckBiometrics;
+    final enrolled = await authentication.getAvailableBiometrics();
+    if (!supported || enrolled.isEmpty) {
+      throw const LocalDataException(
+        'Set up a fingerprint or face unlock on this device first.',
+      );
+    }
+    final authenticated = await authentication.authenticate(
+      localizedReason: 'Verify your identity to open LipaTrack.',
+      biometricOnly: true,
+      persistAcrossBackgrounding: true,
+    );
+    if (!authenticated) {
+      throw const LocalDataException('Biometric verification was not completed.');
     }
   }
 }

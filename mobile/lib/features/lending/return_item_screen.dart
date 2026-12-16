@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:decimal/decimal.dart';
 
+import '../../core/formatting.dart';
 import '../../core/ui.dart';
 import '../dashboard/dashboard_repository.dart';
 import 'lending_models.dart';
@@ -36,15 +38,7 @@ class _ReturnItemScreenState extends ConsumerState<ReturnItemScreen> {
 
   Future<void> _submit() async {
     if (_busy || _formKey.currentState?.validate() != true) return;
-    final quantity = int.tryParse(_quantity.text.trim());
-    if (quantity == null || quantity <= 0) return;
-    if (quantity > widget.borrowing.outstanding) {
-      showMessageSnack(
-        context,
-        'You cannot return more than they still have.',
-      );
-      return;
-    }
+    final quantity = _quantity.text.trim();
     setState(() => _busy = true);
     try {
       await returnBorrowedItems(
@@ -88,27 +82,35 @@ class _ReturnItemScreenState extends ConsumerState<ReturnItemScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${borrowing.customer} · ${borrowing.outstanding} of '
-                    '${borrowing.quantity} still out',
+                    '${borrowing.customer} · '
+                    '${formatQuantity(borrowing.outstanding.toString())} of '
+                    '${formatQuantity(borrowing.quantity.toString())} '
+                    '${borrowing.unit} still out',
                     style: const TextStyle(color: Color(0xFF637184)),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _quantity,
                     enabled: !_busy,
-                    keyboardType: TextInputType.number,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: _condition == 'MISSING'
-                          ? 'How many are missing?'
-                          : 'How many came back?',
+                          ? 'How many ${borrowing.unit} are missing?'
+                          : 'How many ${borrowing.unit} came back?',
                     ),
                     validator: (value) {
-                      final parsed = int.tryParse((value ?? '').trim());
-                      if (parsed == null || parsed <= 0) {
-                        return 'Enter a whole quantity';
+                      final parsed = Decimal.tryParse((value ?? '').trim());
+                      if (parsed == null || parsed <= Decimal.zero) {
+                        return 'Enter a quantity greater than zero';
                       }
-                      if (parsed > borrowing.outstanding) {
-                        return 'Only ${borrowing.outstanding} still out';
+                      if (!parsed.shift(6).isInteger) {
+                        return 'Use up to 6 decimal places.';
+                      }
+                      if (parsed >
+                          Decimal.parse(borrowing.outstanding.toString())) {
+                        return 'Only ${formatQuantity(borrowing.outstanding.toString())} '
+                            '${borrowing.unit} still out';
                       }
                       return null;
                     },

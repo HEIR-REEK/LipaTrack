@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ui.dart';
+import 'phone_contact_picker.dart';
 import '../dashboard/dashboard_repository.dart';
 import '../debts/debt.dart';
 import '../lending/lending_models.dart';
@@ -26,6 +27,19 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
   bool _busy = false;
 
   bool get _editing => widget.customer != null;
+
+  Future<void> _pickPhoneContact() async {
+    try {
+      final contact = await PhoneContactPicker.pick();
+      if (!mounted || contact == null) return;
+      setState(() {
+        if (contact.name.isNotEmpty) _name.text = contact.name;
+        if (contact.phone.isNotEmpty) _phone.text = contact.phone;
+      });
+    } catch (error) {
+      if (mounted) showErrorSnack(context, error);
+    }
+  }
 
   @override
   void initState() {
@@ -98,6 +112,15 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
             SectionCard(
               child: Column(
                 children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _pickPhoneContact,
+                      icon: const Icon(Icons.contacts_outlined),
+                      label: const Text('Choose from phone contacts'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,

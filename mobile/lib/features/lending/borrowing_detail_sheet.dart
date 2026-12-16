@@ -38,13 +38,13 @@ class _BorrowingSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final returnedGood = borrowing.returns
         .where((entry) => entry.condition == 'GOOD')
-        .fold<int>(0, (sum, entry) => sum + entry.quantity);
+        .fold<num>(0, (sum, entry) => sum + entry.quantity);
     final returnedDamaged = borrowing.returns
         .where((entry) => entry.condition == 'DAMAGED')
-        .fold<int>(0, (sum, entry) => sum + entry.quantity);
+        .fold<num>(0, (sum, entry) => sum + entry.quantity);
     final returnedMissing = borrowing.returns
         .where((entry) => entry.condition == 'MISSING')
-        .fold<int>(0, (sum, entry) => sum + entry.quantity);
+        .fold<num>(0, (sum, entry) => sum + entry.quantity);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -72,7 +72,7 @@ class _BorrowingSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '${borrowing.customer} · borrowed '
-              '${formatDay(borrowing.borrowedOn)}',
+              '${formatDate(borrowing.borrowedOn)}',
               style: const TextStyle(color: Color(0xFF637184)),
             ),
             const SizedBox(height: 14),
@@ -89,15 +89,22 @@ class _BorrowingSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${borrowing.outstanding} of ${borrowing.quantity} still out',
+                    '${formatQuantity(borrowing.outstanding.toString())} of '
+                    '${formatQuantity(borrowing.quantity.toString())} '
+                    '${borrowing.unit} still out',
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 8),
                   Text(
-                    'Due ${formatDay(borrowing.dueDate)} · condition when '
+                    '${formatKsh(borrowing.amount)} total · ${formatKsh(borrowing.unitPrice)} per ${borrowing.unit}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF00684E)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${borrowing.dueDate.isEmpty ? 'No return date set' : 'Due ${formatDay(borrowing.dueDate)}'} · condition when '
                     'borrowed: ${borrowing.condition}',
                     style: TextStyle(
                       fontSize: 12,
@@ -116,9 +123,18 @@ class _BorrowingSheet extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
-              KeyValueRow('Good (back in stock)', '$returnedGood'),
-              KeyValueRow('Damaged', '$returnedDamaged'),
-              KeyValueRow('Missing', '$returnedMissing'),
+              KeyValueRow(
+                'Good returned',
+                '${formatQuantity(returnedGood.toString())} ${borrowing.unit}',
+              ),
+              KeyValueRow(
+                'Damaged',
+                '${formatQuantity(returnedDamaged.toString())} ${borrowing.unit}',
+              ),
+              KeyValueRow(
+                'Missing',
+                '${formatQuantity(returnedMissing.toString())} ${borrowing.unit}',
+              ),
               const SizedBox(height: 8),
               for (final entry in borrowing.returns)
                 Padding(
@@ -127,7 +143,8 @@ class _BorrowingSheet extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${entry.quantity} × ${entry.condition}',
+                          '${formatQuantity(entry.quantity.toString())} '
+                          '${borrowing.unit} × ${entry.condition}',
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
@@ -142,6 +159,15 @@ class _BorrowingSheet extends StatelessWidget {
                   ),
                 ),
             ],
+            const SizedBox(height: 14),
+            KeyValueRow(
+              'Estimated value when lent',
+              formatKsh(borrowing.amount),
+            ),
+            KeyValueRow(
+              'Value per ${borrowing.unit}',
+              formatKsh(borrowing.unitPrice),
+            ),
             const SizedBox(height: 18),
             if (borrowing.outstanding > 0)
               FilledButton.icon(

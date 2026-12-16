@@ -276,4 +276,50 @@ void main() {
     expect((await store.lending.listItems()).single['available'], 2);
     expect((await store.reports.borrowings())['borrowings'], isEmpty);
   });
+
+  test("fractional lending uses the item's unit and preserves value snapshots",
+      () async {
+    final customer = await store.ledger.saveCustomer(name: 'Borrower');
+    final item = await store.lending.saveItem(
+      name: 'Rice',
+      total: '12.75',
+      unit: 'kg',
+      unitPrice: '125.50',
+    );
+    expect(item['total'], 12.75);
+    expect(item['unit'], 'kg');
+    expect(item['unit_price'], '125.50');
+    expect(item['total_value'], '1600.13');
+
+    final loan = await store.lending.borrow(
+      itemId: item['id'],
+      customerId: customer['id'],
+      quantity: '1.25',
+      dueDate: DateTime(2026, 12, 16),
+    );
+    expect((await store.lending.listItems()).single['available'], 11.5);
+    var borrowing = (await store.lending.listBorrowings()).single;
+    expect(borrowing['quantity'], 1.25);
+    expect(borrowing['outstanding'], 1.25);
+    expect(borrowing['unit'], 'kg');
+    expect(borrowing['unit_price'], '125.50');
+    expect(borrowing['amount'], '156.88');
+
+    await store.lending.recordReturn(
+      borrowingId: loan,
+      quantity: '0.5',
+      condition: 'GOOD',
+    );
+    borrowing = (await store.lending.listBorrowings()).single;
+    expect(borrowing['outstanding'], 0.75);
+    expect((await store.lending.listItems()).single['available'], 12);
+    await expectLater(
+      store.lending.recordReturn(
+        borrowingId: loan,
+        quantity: '0.7500001',
+        condition: 'GOOD',
+      ),
+      rejected,
+    );
+  });
 }

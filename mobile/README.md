@@ -18,7 +18,9 @@ No API URL or server configuration is needed. For development, `flutter analyze`
 
 ## Using the app
 
-- Create a local account with a business name, a username and a 6–12 digit PIN. No email is collected. Sign in with that username and PIN, and change your PIN in **More → Change PIN**.
+- Create the one local account on this device with a business name, a username and a four-digit PIN. On later sign-ins, the saved username and business name are shown and only the PIN is needed. Enable optional fingerprint/face sign-in in **More** after confirming the app PIN; the PIN always remains available. Repeated incorrect PINs trigger a persisted cooldown.
+- When adding a customer, choose a phone contact to copy its name and number. Android presents its own contact picker; LipaTrack only receives the contact you select, not access to the full address book.
+- Lending items support fractional quantities in a named measurement unit (up to six decimal places), a KSh value per unit, and a calculated total value. Values are estimates of property, not rental charges. Lent and returned amounts use the item's saved unit.
 - From **Home**, add a customer, lend something, lend money, or record a payment or return. See what is still out, who owes you, and what is overdue.
 - **Lend money** records cash already given out. It does not create a sale, change stock, or send funds. **Sell with payment later** is for items sold now that the customer will pay for later.
 - Sales, receipts, stock, customer history, and reports are still available under **Add** or **More**. Everything is stored on the device.

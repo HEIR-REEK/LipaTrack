@@ -9,6 +9,8 @@ import 'package:lipatrack_mobile/features/auth/local_accounts.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+typedef Row = Map<String, Object?>;
+
 void main() {
   sqfliteFfiInit();
   late Directory directory;
@@ -84,12 +86,14 @@ void main() {
     LocalAccounts accounts, {
     required int count,
     String? username,
+    String? businessName,
     bool legacy = false,
     bool biometrics = false,
   }) async {
     final access = await accounts.access();
     expect(access.accountCount, count);
     expect(access.username, username);
+    if (businessName != null) expect(access.businessName, businessName);
     expect(access.mayUseLegacyPin, legacy);
     expect(access.biometricsEnabled, biometrics);
   }
@@ -172,10 +176,16 @@ void main() {
 
     accounts = await openAccounts();
     expect(await accounts.hasAccounts(), isTrue);
-    await expectAccess(accounts, count: 1, username: 'Shop.One');
+    await expectAccess(
+      accounts,
+      count: 1,
+      username: 'Shop.One',
+      businessName: 'Example shop',
+    );
     final signedIn = await accounts.login(' SHOP.ONE ', '0846');
     expect(signedIn.id, first.id);
     expect(signedIn.account.businessName, 'Example shop');
+    expect((await accounts.loginWithPin('0846')).id, first.id);
     expect(signedIn.needsPinUpgrade, isFalse);
   });
 
@@ -193,7 +203,13 @@ void main() {
       final customer =
           await business.ledger.saveCustomer(name: 'Sample customer');
       await business.inventory.createProduct(
-        details: {'name': 'Notebook', 'price': '20.00', 'cost': '10.00'},
+        details: {
+          'name': 'Notebook',
+          'category': 'Stationery',
+          'price': '20.00',
+          'cost': '10.00',
+          'threshold': '1',
+        },
         unit: 'piece',
         quantity: '5',
       );
@@ -205,7 +221,13 @@ void main() {
           username: 'different', pin: '9912', businessName: 'Another shop'),
       accountExists(),
     );
-    await expectAccess(accounts, count: 1, username: 'shop.one');
+    await expectLater(accounts.loginWithPin('9912'), rejected);
+    await expectAccess(
+      accounts,
+      count: 1,
+      username: 'shop.one',
+      businessName: 'Original shop',
+    );
     final signedIn = await accounts.login('shop.one', '0846');
     expect(signedIn.id, original.id);
     expect(signedIn.account.businessName, 'Original shop');

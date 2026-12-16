@@ -14,8 +14,10 @@ class AuthGate extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     return switch (session) {
       SessionLoading() => const _SplashScreen(),
-      SessionSignedOut(:final hasAccounts) =>
-        AuthFlow(hasAccounts: hasAccounts),
+      SessionSignedOut(:final access) => AuthFlow(
+          hasAccounts: access.accountCount > 0,
+          accountAccess: access,
+        ),
       SessionUnavailable() => _UnavailableScreen(
           onRetry: () => ref.read(sessionProvider.notifier).checkDevice(),
         ),

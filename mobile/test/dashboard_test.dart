@@ -28,6 +28,9 @@ const _loan = Borrowing(
   customerId: '3',
   customer: 'Example customer',
   quantity: 1,
+  unit: 'item',
+  unitPrice: '0.00',
+  amount: '0.00',
   condition: 'Good',
   borrowedOn: '2026-12-10',
   dueDate: '2026-12-12',
@@ -115,7 +118,7 @@ void main() {
     await _tap(tester, 'Record a return');
     expect(find.text('Which item came back?'), findsOneWidget);
     await _tap(tester, 'Hand drill');
-    expect(find.text('How many came back?'), findsOneWidget);
+    expect(find.text('How many item came back?'), findsOneWidget);
   });
 
   testWidgets('small phones with large text can reach the entire Home screen',

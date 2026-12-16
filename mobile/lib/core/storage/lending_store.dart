@@ -1,23 +1,31 @@
+import 'package:decimal/decimal.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../formatting.dart';
 import '../local_data_exception.dart';
 import 'storage_values.dart';
 
-const _maxItems = 2147483647;
+const _maxLendingQuantityMicros = 2147483647000000;
+const _quantityScale = 1000000;
+final _quantityPattern = RegExp(r'^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$');
 const lendingSchema = <String>[
   '''CREATE TABLE lending_items (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL COLLATE NOCASE UNIQUE,
     description TEXT NOT NULL DEFAULT '',
-    total INTEGER NOT NULL CHECK(total BETWEEN 1 AND $_maxItems),
-    available INTEGER NOT NULL CHECK(available BETWEEN 0 AND total)
+    total_micros INTEGER NOT NULL CHECK(total_micros BETWEEN 1 AND $_maxLendingQuantityMicros),
+    available_micros INTEGER NOT NULL CHECK(available_micros BETWEEN 0 AND total_micros),
+    unit TEXT NOT NULL DEFAULT 'item',
+    unit_price_cents INTEGER NOT NULL DEFAULT 0 CHECK(unit_price_cents BETWEEN 0 AND $maxStoredUnits)
   )''',
   '''CREATE TABLE borrowings (
     id INTEGER PRIMARY KEY,
     item_id INTEGER NOT NULL REFERENCES lending_items(id),
     customer_id INTEGER NOT NULL REFERENCES customers(id),
-    quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND $_maxItems),
+    quantity_micros INTEGER NOT NULL CHECK(quantity_micros BETWEEN 1 AND $_maxLendingQuantityMicros),
+    unit TEXT NOT NULL DEFAULT 'item',
+    unit_price_cents INTEGER NOT NULL DEFAULT 0 CHECK(unit_price_cents BETWEEN 0 AND $maxStoredUnits),
+    amount_cents INTEGER NOT NULL DEFAULT 0 CHECK(amount_cents BETWEEN 0 AND $maxStoredUnits),
     condition TEXT NOT NULL DEFAULT 'Good',
     due_date TEXT NOT NULL,
     borrowed_at TEXT NOT NULL,
@@ -28,7 +36,7 @@ const lendingSchema = <String>[
   '''CREATE TABLE item_returns (
     id INTEGER PRIMARY KEY,
     borrowing_id INTEGER NOT NULL REFERENCES borrowings(id),
-    quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND $_maxItems),
+    quantity_micros INTEGER NOT NULL CHECK(quantity_micros BETWEEN 1 AND $_maxLendingQuantityMicros),
     condition TEXT NOT NULL CHECK(condition IN ('GOOD', 'DAMAGED', 'MISSING')),
     returned_at TEXT NOT NULL,
     notes TEXT NOT NULL DEFAULT ''
@@ -42,33 +50,69 @@ class LendingStore {
   final Database _db;
   final DateTime Function() _now;
 
-  Future<List<Row>> listItems() =>
-      _db.query('lending_items', orderBy: 'name COLLATE NOCASE, id');
+  Future<List<Row>> listItems() async => (await _db.query(
+        'lending_items',
+        orderBy: 'name COLLATE NOCASE, id',
+      ))
+          .map(_item)
+          .toList();
 
   Future<Row> saveItem(
-      {Object? id, required String name, required int total}) async {
-    _validateQuantity(total);
+      {Object? id,
+      required String name,
+      required Object? total,
+      String unit = 'item',
+      Object? unitPrice = '0'}) async {
+    final totalMicros = _quantityMicros(total);
+    final priceCents = minorUnits(unitPrice, field: 'unit price');
+    if (priceCents < 0) {
+      throw const LocalDataException('The unit price cannot be negative.');
+    }
     final label = cleanText(name, field: 'an item name', maxLength: 160);
+    final measurement = cleanText(unit, field: 'a measurement unit', maxLength: 32);
     try {
       return await _db.transaction((txn) async {
-        var available = total;
+        var availableMicros = totalMicros;
         final updating = id != null;
         final itemId = updating ? localId(id, 'lending item') : null;
         if (itemId != null) {
           final old = await _find(txn, 'lending_items', itemId, 'Lending item');
-          available = total - (old['total'] as int) + (old['available'] as int);
-          if (available < 0) {
+          if (measurement != old['unit']) {
+            final loans = Sqflite.firstIntValue(await txn.rawQuery(
+                  'SELECT COUNT(*) FROM borrowings WHERE item_id = ?',
+                  [itemId],
+                )) ??
+                0;
+            if (loans > 0) {
+              throw const LocalDataException(
+                'The measurement unit cannot change after lending history exists.',
+              );
+            }
+          }
+          availableMicros = totalMicros -
+              (old['total_micros'] as int) +
+              (old['available_micros'] as int);
+          if (availableMicros < 0) {
             throw const LocalDataException(
                 'Cannot remove more than the available quantity.');
           }
         }
-        final fields = {'name': label, 'total': total, 'available': available};
+        final fields = {
+          'name': label,
+          'total_micros': totalMicros,
+          'available_micros': availableMicros,
+          'unit': measurement,
+          'unit_price_cents': priceCents,
+        };
         if (itemId == null) {
-          return {...fields, 'id': await txn.insert('lending_items', fields)};
+          return _item({
+            ...fields,
+            'id': await txn.insert('lending_items', fields),
+          });
         }
         await txn.update('lending_items', fields,
             where: 'id = ?', whereArgs: [itemId]);
-        return {...fields, 'id': itemId};
+        return _item({...fields, 'id': itemId});
       });
     } on DatabaseException catch (error) {
       if (error.isUniqueConstraintError()) {
@@ -82,33 +126,32 @@ class LendingStore {
   Future<int> borrow(
       {required Object? itemId,
       required Object? customerId,
-      required int quantity,
-      required DateTime dueDate,
+      required Object? quantity,
+      required DateTime? dueDate,
       String condition = 'Good'}) async {
-    _validateQuantity(quantity);
+    final quantityMicros = _quantityMicros(quantity);
     final item = localId(itemId, 'lending item');
     final customer = localId(customerId, 'customer');
     final note =
         cleanText(condition, field: 'the lending condition', maxLength: 160);
     return _db.transaction((txn) async {
       final now = _now();
-      final due = apiDate(dueDate);
-      if (due.compareTo(businessDay(now)) < 0) {
+      final due = dueDate == null ? '' : apiDate(dueDate);
+      if (dueDate != null && due.compareTo(businessDay(now)) < 0) {
         throw const LocalDataException(
             'The due date cannot precede the borrowing date.');
       }
       final row = await _find(txn, 'lending_items', item, 'Lending item');
       await _find(txn, 'customers', customer, 'Customer');
-      final available = row['available'] as int;
-      if (quantity > available) {
-        throw const LocalDataException('Not enough items available to lend.');
-      }
-      await txn.update('lending_items', {'available': available - quantity},
-          where: 'id = ?', whereArgs: [item]);
+      final priceCents = row['unit_price_cents'] as int;
+      final amountCents = _amountCents(quantityMicros, priceCents);
       return txn.insert('borrowings', {
         'item_id': item,
         'customer_id': customer,
-        'quantity': quantity,
+        'quantity_micros': quantityMicros,
+        'unit': row['unit'],
+        'unit_price_cents': priceCents,
+        'amount_cents': amountCents,
         'due_date': due,
         'condition': note,
         'borrowed_at': timestamp(now),
@@ -118,9 +161,9 @@ class LendingStore {
 
   Future<int> recordReturn(
       {required Object? borrowingId,
-      required int quantity,
+      required Object? quantity,
       required String condition}) async {
-    _validateQuantity(quantity);
+    final quantityMicros = _quantityMicros(quantity);
     if (!const {'GOOD', 'DAMAGED', 'MISSING'}.contains(condition)) {
       throw const LocalDataException('Choose a return condition.');
     }
@@ -128,21 +171,16 @@ class LendingStore {
     return _db.transaction((txn) async {
       final loan = await _find(txn, 'borrowings', loanId, 'Borrowing');
       final returned = Sqflite.firstIntValue(await txn.rawQuery(
-            'SELECT COALESCE(SUM(quantity), 0) FROM item_returns WHERE borrowing_id = ?',
+            'SELECT COALESCE(SUM(quantity_micros), 0) FROM item_returns WHERE borrowing_id = ?',
             [loanId],
           )) ??
           0;
-      if (quantity > (loan['quantity'] as int) - returned) {
+      if (quantityMicros > (loan['quantity_micros'] as int) - returned) {
         throw const LocalDataException('Quantity exceeds outstanding items.');
-      }
-      if (condition == 'GOOD') {
-        await txn.rawUpdate(
-            'UPDATE lending_items SET available = available + ? WHERE id = ?',
-            [quantity, loan['item_id']]);
       }
       return txn.insert('item_returns', {
         'borrowing_id': loanId,
-        'quantity': quantity,
+        'quantity_micros': quantityMicros,
         'condition': condition,
         'returned_at': timestamp(_now()),
       });
@@ -179,29 +217,75 @@ class LendingStore {
 }
 
 Row _borrowing(Row loan, List<Row> returns, String today) {
-  final outstanding = (loan['quantity'] as int) -
-      returns.fold<int>(0, (sum, row) => sum + (row['quantity'] as int));
-  final status = outstanding == 0
-      ? 'RETURNED'
-      : (loan['due_date'] as String).compareTo(today) < 0
-          ? 'OVERDUE'
-          : returns.isNotEmpty
-              ? 'PARTIALLY_RETURNED'
-              : 'OUT';
+  final quantityMicros = loan['quantity_micros'] as int;
+  final outstandingMicros = quantityMicros -
+      returns.fold<int>(0, (sum, row) => sum + (row['quantity_micros'] as int));
+  final mappedReturns = [
+    for (final row in returns)
+      {
+        ...row,
+        'quantity': quantityValue(row['quantity_micros'] as int),
+      },
+  ];
   return {
     ...loan,
-    'borrowed_on': businessDay(DateTime.parse(loan['borrowed_at'] as String)),
-    'outstanding': outstanding,
-    'status': status,
-    'returns': returns,
+    'quantity': quantityValue(quantityMicros),
+    'outstanding': quantityValue(outstandingMicros),
+    'unit_price': moneyText(loan['unit_price_cents'] as int),
+    'amount': moneyText(loan['amount_cents'] as int),
+    'borrowed_on': loan['borrowed_at'],
+    'returns': mappedReturns,
+    'status': _status(outstandingMicros, loan['due_date'] as String, today,
+        returns.isNotEmpty),
   };
 }
 
-void _validateQuantity(int quantity) {
-  if (quantity < 1 || quantity > _maxItems) {
-    throw const LocalDataException(
-        'Enter a positive whole number of items (up to 2,147,483,647).');
+String _status(int outstanding, String dueDate, String today, bool hasReturns) {
+  if (outstanding == 0) return 'RETURNED';
+  if (dueDate.isNotEmpty && dueDate.compareTo(today) < 0) return 'OVERDUE';
+  return hasReturns ? 'PARTIALLY_RETURNED' : 'OUT';
+}
+
+Row _item(Row item) {
+  final totalMicros = item['total_micros'] as int;
+  return {
+    ...item,
+    'total': quantityValue(totalMicros),
+    'available': quantityValue(item['available_micros'] as int),
+    'unit_price': moneyText(item['unit_price_cents'] as int),
+    'total_value': moneyText(_amountCents(
+      totalMicros,
+      item['unit_price_cents'] as int,
+    )),
+  };
+}
+
+int _quantityMicros(Object? quantity) {
+  final raw = quantity?.toString().trim() ?? '';
+  if (raw.length > 40 || !_quantityPattern.hasMatch(raw)) {
+    throw const LocalDataException('Enter a valid quantity.');
   }
+  final scaled = Decimal.parse(raw).shift(6);
+  if (!scaled.isInteger) {
+    throw const LocalDataException(
+        'Use at most 6 decimal places for quantity.');
+  }
+  final units = scaled.toBigInt();
+  if (units < BigInt.one ||
+      units > BigInt.from(_maxLendingQuantityMicros)) {
+    throw const LocalDataException('Enter a positive quantity.');
+  }
+  return units.toInt();
+}
+
+int _amountCents(int quantityMicros, int priceCents) {
+  final amount = (BigInt.from(quantityMicros) * BigInt.from(priceCents) +
+          BigInt.from(_quantityScale ~/ 2)) ~/
+      BigInt.from(_quantityScale);
+  if (amount > BigInt.from(maxStoredUnits)) {
+    throw const LocalDataException('The lending item value is too large.');
+  }
+  return amount.toInt();
 }
 
 Future<Row> _find(

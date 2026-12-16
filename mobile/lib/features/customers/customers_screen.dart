@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ui.dart';
+import '../../theme.dart';
 import 'customer.dart';
 import 'customer_detail_screen.dart';
 import 'customer_form_screen.dart';
@@ -96,6 +97,39 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
               children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 17, 18, 17),
+                  decoration: BoxDecoration(
+                    color: brandDark,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: const Icon(Icons.diversity_3_rounded, color: accentLime),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('PEOPLE IN YOUR BOOK', style: TextStyle(color: Color(0xFFC8DFD4), fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 3),
+                            Text('${customers.length} ${customers.length == 1 ? 'customer' : 'customers'}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -.4)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_rounded, color: accentLime, size: 19),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
                 SearchField(
                   controller: _search,
                   hint: 'Search name, phone or location',

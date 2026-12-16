@@ -37,7 +37,7 @@ class BusinessStore {
             ...lendingSchema,
             ...insightsSchema,
           ],
-          version: 2,
+          version: 3,
           onUpgrade: _upgradeBusinessDatabase,
         ),
         now ?? DateTime.now,
@@ -48,11 +48,18 @@ class BusinessStore {
 
 Future<void> _upgradeBusinessDatabase(
     Database db, int oldVersion, int newVersion) async {
-  if (oldVersion != 1 || newVersion != 2) {
+  if (oldVersion < 1 || newVersion > 3) {
     throw StateError(
         'Cannot upgrade business database from v$oldVersion to v$newVersion.');
   }
 
+  if (oldVersion < 2) await _upgradeBusinessDatabaseV1To2(db);
+  if (oldVersion < 3 && newVersion >= 3) {
+    await _upgradeBusinessDatabaseV2To3(db);
+  }
+}
+
+Future<void> _upgradeBusinessDatabaseV1To2(Database db) async {
   // sqflite runs onUpgrade and the version change in one transaction. With
   // foreign keys on, SQLite updates the old child tables' references on rename.
   final batch = db.batch();
@@ -91,4 +98,55 @@ Future<void> _upgradeBusinessDatabase(
   batch.execute('DROP TABLE payments_v1');
   batch.execute('DROP TABLE debts_v1');
   await batch.commit(noResult: true);
+}
+
+Future<void> _upgradeBusinessDatabaseV2To3(Database db) async {
+  const scale = 1000000;
+  const maxQuantityMicros = 2147483647000000;
+  await db.execute(
+    'ALTER TABLE lending_items ADD COLUMN total_micros INTEGER NOT NULL '
+    'DEFAULT $scale CHECK(total_micros BETWEEN 1 AND $maxQuantityMicros)',
+  );
+  await db.execute(
+    'ALTER TABLE lending_items ADD COLUMN available_micros INTEGER NOT NULL '
+    'DEFAULT 0 CHECK(available_micros BETWEEN 0 AND $maxQuantityMicros)',
+  );
+  await db.execute(
+    "ALTER TABLE lending_items ADD COLUMN unit TEXT NOT NULL DEFAULT 'item'",
+  );
+  await db.execute(
+    'ALTER TABLE lending_items ADD COLUMN unit_price_cents INTEGER NOT NULL '
+    'DEFAULT 0 CHECK(unit_price_cents BETWEEN 0 AND 999999999999999)',
+  );
+  await db.execute(
+    'UPDATE lending_items SET total_micros = total * $scale, '
+    'available_micros = available * $scale',
+  );
+
+  await db.execute(
+    'ALTER TABLE borrowings ADD COLUMN quantity_micros INTEGER NOT NULL '
+    'DEFAULT $scale CHECK(quantity_micros BETWEEN 1 AND $maxQuantityMicros)',
+  );
+  await db.execute(
+    "ALTER TABLE borrowings ADD COLUMN unit TEXT NOT NULL DEFAULT 'item'",
+  );
+  await db.execute(
+    'ALTER TABLE borrowings ADD COLUMN unit_price_cents INTEGER NOT NULL '
+    'DEFAULT 0 CHECK(unit_price_cents BETWEEN 0 AND 999999999999999)',
+  );
+  await db.execute(
+    'ALTER TABLE borrowings ADD COLUMN amount_cents INTEGER NOT NULL '
+    'DEFAULT 0 CHECK(amount_cents BETWEEN 0 AND 999999999999999)',
+  );
+  await db.execute(
+    'UPDATE borrowings SET quantity_micros = quantity * $scale',
+  );
+
+  await db.execute(
+    'ALTER TABLE item_returns ADD COLUMN quantity_micros INTEGER NOT NULL '
+    'DEFAULT $scale CHECK(quantity_micros BETWEEN 1 AND $maxQuantityMicros)',
+  );
+  await db.execute(
+    'UPDATE item_returns SET quantity_micros = quantity * $scale',
+  );
 }

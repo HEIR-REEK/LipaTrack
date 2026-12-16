@@ -53,12 +53,14 @@ class LocalAccountAccess {
   const LocalAccountAccess({
     required this.accountCount,
     this.username,
+    this.businessName,
     this.mayUseLegacyPin = false,
     this.biometricsEnabled = false,
   });
 
   final int accountCount;
   final String? username;
+  final String? businessName;
   final bool mayUseLegacyPin;
   final bool biometricsEnabled;
 }
@@ -140,12 +142,18 @@ class LocalAccounts {
   Future<LocalAccountAccess> access() async {
     final rows = await _db.query(
       'profiles',
-      columns: ['username', 'pin_version', 'biometrics_enabled'],
+      columns: [
+        'username',
+        'business_name',
+        'pin_version',
+        'biometrics_enabled',
+      ],
     );
     final sole = rows.length == 1 ? rows.single : null;
     return LocalAccountAccess(
       accountCount: rows.length,
       username: sole?['username'] as String?,
+      businessName: sole?['business_name'] as String?,
       mayUseLegacyPin: rows.any(_isLegacy),
       biometricsEnabled: sole != null && _isBiometricsEnabled(sole),
     );
@@ -162,8 +170,9 @@ class LocalAccounts {
   }) async {
     final error = usernameError(username) ?? pinError(pin);
     if (error != null) throw LocalDataException(error);
-    if (await hasAccounts())
+    if (await hasAccounts()) {
       throw const LocalDataException(_registrationClosed);
+    }
     final fields = <String, Object?>{
       'username': username.trim(),
       'business_name': cleanText(businessName, field: 'your business name'),
@@ -187,6 +196,7 @@ class LocalAccounts {
     if (usernameError(username) != null || signInPinError(pin) != null) {
       throw const LocalDataException(_badCredentials);
     }
+
     final profile = await _db.transaction((txn) async {
       final rows = await txn.query(
         'profiles',
@@ -201,6 +211,14 @@ class LocalAccounts {
     // Throw outside the transaction so a failed attempt is committed.
     if (profile == null) throw const LocalDataException(_badCredentials);
     return profile;
+  }
+
+  Future<LocalProfile> loginWithPin(String pin) async {
+    final saved = await access();
+    if (saved.accountCount != 1 || saved.username == null) {
+      throw const LocalDataException(_badCredentials);
+    }
+    return login(saved.username!, pin);
   }
 
   Future<LocalProfile> upgradePin(
