@@ -450,7 +450,6 @@ Future<T?> showAppSheet<T>(
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: pageSurface,
-    surfaceTintColor: Colors.transparent,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
