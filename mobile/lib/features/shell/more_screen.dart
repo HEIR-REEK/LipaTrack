@@ -158,8 +158,8 @@ class MoreScreen extends ConsumerWidget {
               children: [
                 ListTile(
                   leading: const TileIcon(Icons.storefront_outlined),
-                  title: const Text('Stock and products'),
-                  subtitle: const Text('See what you have in the shop'),
+                  title: const Text('Products'),
+                  subtitle: const Text('Selling prices and measurements'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
@@ -211,7 +211,7 @@ class MoreScreen extends ConsumerWidget {
                   ListTile(
                     leading: const TileIcon(Icons.notifications_outlined),
                     title: const Text('Alerts'),
-                    subtitle: const Text('Stock, debt and borrowing alerts'),
+                    subtitle: const Text('Debt and borrowing alerts'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -226,7 +226,7 @@ class MoreScreen extends ConsumerWidget {
                     leading: const TileIcon(Icons.bar_chart_outlined),
                     title: const Text('Reports'),
                     subtitle:
-                        const Text('Sales, money owed, stock and items lent'),
+                        const Text('Sales, money owed, products and items lent'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
