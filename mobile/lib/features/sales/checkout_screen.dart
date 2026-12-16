@@ -47,9 +47,13 @@ class _CartLine {
   final UnitOption stockUnit;
   final Decimal quantity;
 
+  Decimal get converted => stockUsed(quantity, unit, stockUnit);
+
   Decimal get lineTotal => estimatedLineTotal(quantity, unit, stockUnit,
       Decimal.tryParse(product.price) ?? Decimal.zero);
 
+  bool get exceedsStock =>
+      converted > (Decimal.tryParse(product.quantity) ?? Decimal.zero);
 }
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
@@ -99,6 +103,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           : stockUnit;
       if (line.product.name != fresh.name ||
           line.product.price != fresh.price ||
+          line.product.quantity != fresh.quantity ||
           line.stockUnit.id != stockUnit.id ||
           line.unit.id != unit.id) {
         _lines[i] = _CartLine(
@@ -169,6 +174,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   line.stockUnit,
                   Decimal.tryParse(line.product.price) ?? Decimal.zero,
                 );
+          final used =
+              parsed == null ? null : stockUsed(parsed, unit, line.stockUnit);
           return Padding(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -189,7 +196,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${formatKsh(line.product.price)} per ${line.product.unit}',
+                  '${formatKsh(line.product.price)} per ${line.product.unit} · '
+                  '${formatQuantity(line.product.quantity)} ${line.product.unit} in stock',
                   style: const TextStyle(color: Color(0xFF637184)),
                 ),
                 const SizedBox(height: 16),
@@ -244,9 +252,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (total != null)
-                  Text(
-                    'Line total: ${formatKsh(total.toString())}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Line total: ${formatKsh(total.toString())}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (used != null)
+                        Text(
+                          'Stock: ${formatQuantity(used.toString())} '
+                          '${line.product.unit}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: used >
+                                    (Decimal.tryParse(line.product.quantity) ??
+                                        Decimal.zero)
+                                ? const Color(0xFFA33228)
+                                : const Color(0xFF637184),
+                          ),
+                        ),
+                    ],
                   ),
                 const SizedBox(height: 18),
                 Row(
@@ -559,7 +586,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 )
               else
                 Card(
-                  elevation: 0,
+                  elevation: 2,
+                  shadowColor: const Color(0x260D3B2D),
+                  surfaceTintColor: Colors.transparent,
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -578,7 +607,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             '${formatQuantity(_lines[i].quantity.toString())} '
                             '${_lines[i].unit.name} · '
                             '${formatKsh(_lines[i].product.price)} per ${_lines[i].stockUnit.name}',
-                            style: const TextStyle(color: Color(0xFF637184)),
+                            style: TextStyle(
+                              color: _lines[i].exceedsStock
+                                  ? const Color(0xFFA33228)
+                                  : const Color(0xFF637184),
+                            ),
                           ),
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -590,6 +623,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
+                              if (_lines[i].exceedsStock)
+                                const Text(
+                                  'Not enough stock',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFFA33228),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -621,7 +662,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
               const SizedBox(height: 16),
               const Text(
-                'Prices and measurement conversions are checked on this device when you confirm.',
+                'Prices and stock are checked on this device when you confirm.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF637184)),
               ),
             ],

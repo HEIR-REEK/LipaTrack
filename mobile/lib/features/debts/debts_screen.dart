@@ -109,7 +109,9 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                 else
                   for (final debt in filtered)
                     Card(
-                      elevation: 0,
+                      elevation: 2,
+                      shadowColor: const Color(0x260D3B2D),
+                      surfaceTintColor: Colors.transparent,
                       clipBehavior: Clip.antiAlias,
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(

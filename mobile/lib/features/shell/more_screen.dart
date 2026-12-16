@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/ui.dart';
+import '../../theme.dart';
 import '../../screens/auth_widgets.dart';
 import '../auth/account.dart';
 import '../auth/session.dart';
@@ -50,84 +51,115 @@ class MoreScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: brandGradient,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: softShadow,
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: const Color(0xFFDEF7ED),
-                    foregroundColor: const Color(0xFF00684E),
-                    child: Text(
-                      account.userName.isEmpty
-                          ? 'L'
-                          : account.userName[0].toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -40,
+                  top: -50,
+                  child: Container(
+                    width: 160,
+                    height: 160,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: .07),
+                        width: 22,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          account.userName,
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: accentLime,
+                        foregroundColor: brandDark,
+                        child: Text(
+                          account.userName.isEmpty
+                              ? 'L'
+                              : account.userName[0].toUpperCase(),
                           style: const TextStyle(
-                            fontSize: 19,
+                            fontSize: 24,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          account.businessName,
-                          style: const TextStyle(color: Color(0xFF637184)),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDEF7ED),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            account.role,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF00684E),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              account.userName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -.4,
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            Text(
+                              account.businessName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: .75),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .16),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                account.role,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
           Card(
-            elevation: 0,
+            elevation: 2,
+            shadowColor: const Color(0x260D3B2D),
+            surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.storefront_outlined),
-                  title: const Text('Products'),
-                  subtitle: const Text('Selling prices and measurements'),
+                  leading: const TileIcon(Icons.storefront_outlined),
+                  title: const Text('Stock and products'),
+                  subtitle: const Text('See what you have in the shop'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
@@ -136,7 +168,7 @@ class MoreScreen extends ConsumerWidget {
                 if (account.canSell) const Divider(height: 1),
                 if (account.canSell)
                   ListTile(
-                    leading: const Icon(Icons.receipt_long_outlined),
+                    leading: const TileIcon(Icons.receipt_long_outlined),
                     title: const Text('Sales history'),
                     subtitle: const Text('See what you sold and find receipts'),
                     trailing: const Icon(Icons.chevron_right),
@@ -149,7 +181,7 @@ class MoreScreen extends ConsumerWidget {
                 if (account.canSell) ...[
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.schedule),
+                    leading: const TileIcon(Icons.schedule),
                     title: const Text('Money owed'),
                     subtitle:
                         const Text('Money lent, payments and pay-later sales'),
@@ -162,7 +194,7 @@ class MoreScreen extends ConsumerWidget {
                 if (account.canSell) ...[
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.outbond_outlined),
+                    leading: const TileIcon(Icons.outbond_outlined),
                     title: const Text('Items lent'),
                     subtitle: const Text('See who needs to bring an item back'),
                     trailing: const Icon(Icons.chevron_right),
@@ -177,9 +209,9 @@ class MoreScreen extends ConsumerWidget {
                 if (account.canViewNotifications) ...[
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.notifications_outlined),
+                    leading: const TileIcon(Icons.notifications_outlined),
                     title: const Text('Alerts'),
-                    subtitle: const Text('Debt and borrowing alerts'),
+                    subtitle: const Text('Stock, debt and borrowing alerts'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -191,10 +223,10 @@ class MoreScreen extends ConsumerWidget {
                 if (account.canViewReports) ...[
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.bar_chart_outlined),
+                    leading: const TileIcon(Icons.bar_chart_outlined),
                     title: const Text('Reports'),
                     subtitle:
-                        const Text('Sales, money owed, products and items lent'),
+                        const Text('Sales, money owed, stock and items lent'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -210,12 +242,14 @@ class MoreScreen extends ConsumerWidget {
           const BiometricSignInSetting(),
           const SizedBox(height: 16),
           Card(
-            elevation: 0,
+            elevation: 2,
+            shadowColor: const Color(0x260D3B2D),
+            surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
             child: ExpansionTile(
-              leading: const Icon(Icons.key_outlined),
+              leading: const TileIcon(Icons.key_outlined),
               title: const Text(
                 'Change PIN',
                 style: TextStyle(fontWeight: FontWeight.w700),
@@ -231,14 +265,16 @@ class MoreScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           Card(
-            elevation: 0,
+            elevation: 2,
+            shadowColor: const Color(0x260D3B2D),
+            surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.storefront_outlined),
+                  leading: const TileIcon(Icons.storefront_outlined),
                   title: const Text('Business'),
                   subtitle: Text(
                     [
@@ -365,7 +401,9 @@ class _BiometricSignInSettingState
     final canEnable = session is SessionSignedIn &&
         !session.profile.needsPinUpgrade;
     return Card(
-      elevation: 0,
+      elevation: 2,
+      shadowColor: const Color(0x260D3B2D),
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: SwitchListTile.adaptive(
         secondary: const Icon(Icons.fingerprint),

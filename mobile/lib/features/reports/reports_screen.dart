@@ -22,7 +22,7 @@ class ReportsScreen extends StatelessWidget {
             tabs: [
               Tab(text: 'Sales'),
               Tab(text: 'Money owed'),
-              Tab(text: 'Products'),
+              Tab(text: 'Stock'),
               Tab(text: 'Items lent'),
               Tab(text: 'Payments'),
             ],
@@ -162,7 +162,9 @@ class _SalesTabState extends ConsumerState<_SalesTab> {
             )
           else
             Card(
-              elevation: 0,
+              elevation: 2,
+              shadowColor: const Color(0x260D3B2D),
+              surfaceTintColor: Colors.transparent,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -280,7 +282,9 @@ class _DebtsTabState extends ConsumerState<_DebtsTab> {
             )
           else
             Card(
-              elevation: 0,
+              elevation: 2,
+              shadowColor: const Color(0x260D3B2D),
+              surfaceTintColor: Colors.transparent,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -357,34 +361,46 @@ class _InventoryTab extends ConsumerStatefulWidget {
 }
 
 class _InventoryTabState extends ConsumerState<_InventoryTab> {
+  bool _lowOnly = false;
+
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(inventoryReportProvider(false));
+    final async = ref.watch(inventoryReportProvider(_lowOnly));
     return AsyncView(
       value: async,
-      onRetry: () => ref.invalidate(inventoryReportProvider(false)),
+      onRetry: () => ref.invalidate(inventoryReportProvider(_lowOnly)),
       builder: (report) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
+          FilterChip(
+            label: Text('Low stock only (${report.lowStockCount})'),
+            selected: _lowOnly,
+            onSelected: (value) => setState(() => _lowOnly = value),
+          ),
+          const SizedBox(height: 14),
           _TotalsCard(
             rows: [
               ('Products', '${report.productCount}'),
-              ('Price basis', 'Selling price per measurement'),
+              ('Low stock', '${report.lowStockCount}'),
+              ('Stock at cost', formatKsh(report.costValue)),
+              ('Stock at retail', formatKsh(report.retailValue)),
             ],
           ),
           const SizedBox(height: 16),
-          const SectionTitle('Product prices'),
+          const SectionTitle('Stock balances'),
           const SizedBox(height: 8),
           if (report.products.isEmpty)
             const SectionCard(
               child: Text(
-                'No products have been added yet.',
+                'No products match this filter.',
                 style: TextStyle(color: Color(0xFF637184)),
               ),
             )
           else
             Card(
-              elevation: 0,
+              elevation: 2,
+              shadowColor: const Color(0x260D3B2D),
+              surfaceTintColor: Colors.transparent,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -399,10 +415,24 @@ class _InventoryTabState extends ConsumerState<_InventoryTab> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        '${report.products[i].category} · '
-                        '${formatKsh(report.products[i].price)} per ${report.products[i].unit}',
+                        '${report.products[i].category} · retail value '
+                        '${formatKsh(report.products[i].retailValue)}',
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${formatQuantity(report.products[i].quantity)} '
+                            '${report.products[i].unit}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (report.products[i].low)
+                            const StatusPill('Low', tone: PillTone.red),
+                        ],
+                      ),
                     ),
                   ],
                 ],
@@ -452,7 +482,9 @@ class _BorrowingsTab extends ConsumerWidget {
             )
           else
             Card(
-              elevation: 0,
+              elevation: 2,
+              shadowColor: const Color(0x260D3B2D),
+              surfaceTintColor: Colors.transparent,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -551,7 +583,9 @@ class _RepaymentsTabState extends ConsumerState<_RepaymentsTab> {
             )
           else
             Card(
-              elevation: 0,
+              elevation: 2,
+              shadowColor: const Color(0x260D3B2D),
+              surfaceTintColor: Colors.transparent,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),

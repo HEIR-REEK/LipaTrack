@@ -111,7 +111,9 @@ class _CustomerPickerScreenState extends ConsumerState<_CustomerPickerScreen> {
                           final customer = filtered[index];
                           final selected = customer.id == widget.selectedId;
                           return Card(
-                            elevation: 0,
+                            elevation: 2,
+                            shadowColor: const Color(0x260D3B2D),
+                            surfaceTintColor: Colors.transparent,
                             color: selected
                                 ? const Color(0xFFDEF7ED)
                                 : Colors.white,

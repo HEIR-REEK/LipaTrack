@@ -94,7 +94,9 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
                         itemBuilder: (context, index) {
                           final product = filtered[index];
                           return Card(
-                            elevation: 0,
+                            elevation: 2,
+                            shadowColor: const Color(0x260D3B2D),
+                            surfaceTintColor: Colors.transparent,
                             margin: EdgeInsets.zero,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -112,7 +114,25 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
                                 '${product.category} · ${formatKsh(product.price)} '
                                 'per ${product.unit}',
                               ),
-                              trailing: const Icon(Icons.chevron_right_rounded),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    formatQuantity(product.quantity),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    product.unit,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF637184),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },

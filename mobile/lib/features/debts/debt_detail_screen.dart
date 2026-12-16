@@ -310,7 +310,9 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
                   )
                 else
                   Card(
-                    elevation: 0,
+                    elevation: 2,
+                    shadowColor: const Color(0x260D3B2D),
+                    surfaceTintColor: Colors.transparent,
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),

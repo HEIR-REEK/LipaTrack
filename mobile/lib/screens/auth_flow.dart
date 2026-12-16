@@ -97,30 +97,37 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BrandHeader(),
-          const SizedBox(height: 26),
+          const BrandHeader(onDark: true),
+          const SizedBox(height: 30),
           Text(
             _register ? 'Set up your business' : 'Welcome back',
             style: const TextStyle(
-                fontSize: 30,
-                height: 1.12,
+                fontSize: 32,
+                height: 1.1,
+                letterSpacing: -1,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF142533)),
+                color: Colors.white),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             _register
                 ? 'Create an account on this device. No internet connection is needed, and a forgotten PIN cannot be reset.'
                 : _pinOnly
                     ? 'Enter your PIN to open your business on this device.'
                     : 'Sign in with the username and PIN you created on this device.',
-            style: const TextStyle(
-                fontSize: 15, height: 1.45, color: Color(0xFF637184)),
+            style: TextStyle(
+                fontSize: 15,
+                height: 1.45,
+                color: Colors.white.withValues(alpha: .76)),
           ),
-          const SizedBox(height: 20),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           FormCard(
             child: Form(
               key: _form,
@@ -147,8 +154,8 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3F7F5),
-                        borderRadius: BorderRadius.circular(12),
+                        color: const Color(0xFFE9F5EF),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,11 +263,17 @@ class _AuthFlowState extends ConsumerState<AuthFlow> {
               ),
             ),
           ],
-          const SizedBox(height: 16),
-          const Text(
-            'Business records are stored on this device only.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF637184), fontSize: 13),
+          const SizedBox(height: 18),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.lock_rounded, size: 14, color: Color(0xFF6D7F78)),
+              SizedBox(width: 6),
+              Text(
+                'Business records are stored on this device only.',
+                style: TextStyle(color: Color(0xFF6D7F78), fontSize: 13),
+              ),
+            ],
           ),
         ],
       ),

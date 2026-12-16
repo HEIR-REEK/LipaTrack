@@ -3,29 +3,42 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/brand_mark.dart';
 import '../features/auth/local_accounts.dart';
+import '../theme.dart';
 
 class BrandHeader extends StatelessWidget {
-  const BrandHeader({super.key});
+  const BrandHeader({this.onDark = false, super.key});
+
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const BrandMark(size: 46),
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: const BrandMark(size: 40),
+          ),
+        ),
         const SizedBox(width: 12),
         RichText(
-          text: const TextSpan(
+          text: TextSpan(
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w800,
               letterSpacing: -1,
-              color: Color(0xFF142533),
+              color: onDark ? Colors.white : const Color(0xFF142533),
             ),
             children: [
-              TextSpan(text: 'Lipa'),
+              const TextSpan(text: 'Lipa'),
               TextSpan(
                 text: 'Track',
-                style: TextStyle(color: Color(0xFF008561)),
+                style: TextStyle(color: onDark ? accentLime : const Color(0xFF008561)),
               ),
             ],
           ),
@@ -35,21 +48,70 @@ class BrandHeader extends StatelessWidget {
   }
 }
 
+/// Sign-in layout: a deep-green hero with the [header] on top and the
+/// [child] (usually a [FormCard]) on the page below it.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({required this.child, super.key});
+  const AuthScaffold({required this.header, required this.child, super.key});
 
+  final Widget header;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: child,
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: const BoxDecoration(
+                    gradient: brandGradient,
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(38)),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -70,
+                        top: -60,
+                        child: Container(
+                          width: 230,
+                          height: 230,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white.withValues(alpha: .06), width: 28),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: -40,
+                        bottom: -50,
+                        child: Container(
+                          width: 120,
+                          height: 120,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: accentLime.withValues(alpha: .09),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(24, top + 24, 24, 34),
+                        child: header,
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+                  child: child,
+                ),
+              ],
             ),
           ),
         ),
@@ -65,11 +127,15 @@ class FormCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(padding: const EdgeInsets.all(20), child: child),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cardBorder),
+        boxShadow: softShadow,
+      ),
+      child: child,
     );
   }
 }

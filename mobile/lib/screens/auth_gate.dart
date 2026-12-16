@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/brand_mark.dart';
 import '../features/auth/session.dart';
 import '../features/shell/app_shell.dart';
+import '../theme.dart';
 import 'auth_flow.dart';
 
 class AuthGate extends ConsumerWidget {
@@ -64,28 +65,35 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BrandMark(size: 64),
-            SizedBox(height: 18),
-            Text(
-              'LipaTrack',
-              style: TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.2,
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(gradient: brandGradient),
+        child: const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BrandMark(size: 72),
+              SizedBox(height: 18),
+              Text(
+                'LipaTrack',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.2,
+                  color: Colors.white,
+                ),
               ),
-            ),
-            SizedBox(height: 26),
-            SizedBox(
-              width: 26,
-              height: 26,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            ),
-          ],
+              SizedBox(height: 28),
+              SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: accentLime,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

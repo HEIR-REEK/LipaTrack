@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../theme.dart';
 import 'local_data_exception.dart';
 
 String readableError(Object error) {
@@ -44,7 +45,10 @@ Future<bool> confirmAction(
   final answer = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(title),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       content: Text(message),
       actions: [
         TextButton(
@@ -81,7 +85,7 @@ class AsyncView<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const ListSkeleton(),
       error: (error, _) => AppErrorView(
         message: readableError(error),
         onRetry: onRetry,
@@ -143,35 +147,58 @@ class EmptyState extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: const Color(0xFFDEF7ED),
-                borderRadius: BorderRadius.circular(16),
+        child: FadeSlideIn(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 92,
+                height: 92,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFEAF6F0),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      gradient: brandGradient,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: brandGreen.withValues(alpha: .28),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, color: accentLime, size: 29),
+                  ),
+                ),
               ),
-              child: Icon(icon, color: const Color(0xFF00684E), size: 28),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF637184), height: 1.4),
-            ),
-            if (action != null) ...[
               const SizedBox(height: 18),
-              action!,
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: muted, height: 1.45),
+              ),
+              if (action != null) ...[
+                const SizedBox(height: 20),
+                action!,
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -196,18 +223,29 @@ class StatusPill extends StatelessWidget {
       PillTone.grey => (const Color(0xFFEDF1F3), const Color(0xFF4B5A68)),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: foreground,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: foreground, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: foreground,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -257,11 +295,15 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      color: color ?? Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(padding: padding, child: child),
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cardBorder),
+        boxShadow: softShadow,
+      ),
+      child: child,
     );
   }
 }
@@ -406,12 +448,149 @@ Future<T?> showAppSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     useSafeArea: true,
+    showDragHandle: true,
     backgroundColor: pageSurface,
+    surfaceTintColor: Colors.transparent,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (context) => child,
   );
 }
 
 const pageSurface = Color(0xFFF3F7F5);
+
+
+/// Fades and lifts its child into place. Use `index` to stagger a list of
+/// sections so a screen feels like it is settling in rather than popping.
+class FadeSlideIn extends StatelessWidget {
+  const FadeSlideIn({required this.child, this.index = 0, super.key});
+
+  final Widget child;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duration(milliseconds: 380 + index * 90),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 18),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A softly pulsing placeholder shown while data loads.
+class SkeletonBox extends StatefulWidget {
+  const SkeletonBox({this.height = 16, this.width, this.radius = 12, super.key});
+
+  final double height;
+  final double? width;
+  final double radius;
+
+  @override
+  State<SkeletonBox> createState() => _SkeletonBoxState();
+}
+
+class _SkeletonBoxState extends State<SkeletonBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => Opacity(
+          opacity: 0.45 + 0.45 * Curves.easeInOut.transform(_controller.value),
+          child: Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              color: const Color(0xFFDCE7E0),
+              borderRadius: BorderRadius.circular(widget.radius),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Placeholder list rows (avatar + two lines) used by [AsyncView].
+class ListSkeleton extends StatelessWidget {
+  const ListSkeleton({this.rows = 6, super.key});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          children: [
+            for (var i = 0; i < rows; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: cardBorder),
+                  ),
+                  child: const Row(
+                    children: [
+                      SkeletonBox(height: 44, width: 44, radius: 14),
+                      SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SkeletonBox(height: 13, width: 150),
+                            SizedBox(height: 9),
+                            SkeletonBox(height: 11, width: 96),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      SkeletonBox(height: 14, width: 56),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
+/// Rounded tinted icon used as the leading element of list tiles.
+class TileIcon extends StatelessWidget {
+  const TileIcon(this.icon, {super.key});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: brandTint,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icon, color: brandGreen, size: 21),
+      );
+}

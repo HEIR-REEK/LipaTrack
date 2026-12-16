@@ -222,7 +222,9 @@ class _ProfileBody extends StatelessWidget {
           const _QuietNote('No money owed records for this customer.')
         else
           Card(
-            elevation: 0,
+            elevation: 2,
+            shadowColor: const Color(0x260D3B2D),
+            surfaceTintColor: Colors.transparent,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -276,7 +278,9 @@ class _ProfileBody extends StatelessWidget {
           const _QuietNote('No borrowed items recorded for this customer.')
         else
           Card(
-            elevation: 0,
+            elevation: 2,
+            shadowColor: const Color(0x260D3B2D),
+            surfaceTintColor: Colors.transparent,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -316,7 +320,9 @@ class _ProfileBody extends StatelessWidget {
           const _QuietNote('No sales recorded for this customer.')
         else
           Card(
-            elevation: 0,
+            elevation: 2,
+            shadowColor: const Color(0x260D3B2D),
+            surfaceTintColor: Colors.transparent,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),

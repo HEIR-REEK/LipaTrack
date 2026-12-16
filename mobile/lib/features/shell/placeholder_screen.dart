@@ -22,7 +22,9 @@ class PlaceholderScreen extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         children: [
           Card(
-            elevation: 0,
+            elevation: 2,
+            shadowColor: const Color(0x260D3B2D),
+            surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),

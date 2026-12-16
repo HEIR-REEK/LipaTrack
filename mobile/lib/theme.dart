@@ -9,6 +9,21 @@ const pageBackground = Color(0xFFF5F7F4);
 const cardBorder = Color(0xFFE5EBE6);
 const accentLime = Color(0xFFD7F36A);
 const warmSurface = Color(0xFFFFFEFA);
+const brandMid = Color(0xFF0B9A74);
+const brandDeep = Color(0xFF042F27);
+
+/// Deep-green hero gradient used on the sign-in and Home headers.
+const brandGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [brandDeep, Color(0xFF07604B), brandGreen],
+);
+
+/// Two-layer soft shadow that gives cards depth without looking heavy.
+const softShadow = <BoxShadow>[
+  BoxShadow(color: Color(0x140D3B2D), blurRadius: 24, offset: Offset(0, 8)),
+  BoxShadow(color: Color(0x0A0D3B2D), blurRadius: 3, offset: Offset(0, 1)),
+];
 
 ThemeData buildTheme() {
   const scheme = ColorScheme(
@@ -107,27 +122,36 @@ ThemeData buildTheme() {
       hintStyle: const TextStyle(color: muted),
       helperMaxLines: 3,
       errorMaxLines: 3,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      prefixIconColor: muted,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: cardBorder),
+        borderSide: const BorderSide(color: Color(0xFFDDE6E0)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: brandGreen, width: 1.6),
+        borderSide: const BorderSide(color: brandGreen, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFB33E34)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFB33E34), width: 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: brandGreen,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(54),
+        minimumSize: const Size.fromHeight(56),
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       ),
     ),
@@ -141,9 +165,12 @@ ThemeData buildTheme() {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 68,
+      height: 70,
+      elevation: 0,
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
       indicatorColor: brandTint,
+      indicatorShape: const StadiumBorder(),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
@@ -162,6 +189,43 @@ ThemeData buildTheme() {
       ),
     ),
     dividerTheme: const DividerThemeData(color: cardBorder, thickness: 1),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: brandGreen,
+      linearTrackColor: Color(0xFFE3ECE6),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? Colors.white : muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? brandGreen
+            : const Color(0xFFE3ECE6),
+      ),
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: Colors.white,
+      selectedColor: brandTint,
+      side: const BorderSide(color: cardBorder),
+      shape: const StadiumBorder(),
+      labelStyle: const TextStyle(fontWeight: FontWeight.w700, color: ink),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: brandGreen,
+      foregroundColor: Colors.white,
+      elevation: 4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: brandDark,

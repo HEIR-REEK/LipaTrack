@@ -51,41 +51,49 @@ class SellerActions extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Material(
-          color: const Color(0xFFEDF3E7),
-          borderRadius: BorderRadius.circular(20),
-          child: InkWell(
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            onTap: () => _open(
-              context,
-              LendingScreen(accountRole: account.role, returnMode: true),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cardBorder),
+            boxShadow: softShadow,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _open(
+                context,
+                LendingScreen(accountRole: account.role, returnMode: true),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEDF3E7),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(Icons.assignment_return_rounded, color: brandGreen),
                     ),
-                    child: const Icon(Icons.assignment_return_rounded, color: brandGreen),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Record an item return', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                        SizedBox(height: 2),
-                        Text('Update what has come back', style: TextStyle(color: muted, fontSize: 12)),
-                      ],
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Record an item return', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                          SizedBox(height: 2),
+                          Text('Update what has come back', style: TextStyle(color: muted, fontSize: 12)),
+                        ],
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.arrow_forward_rounded, color: brandGreen, size: 19),
-                ],
+                    const Icon(Icons.chevron_right_rounded, color: brandGreen, size: 22),
+                  ],
+                ),
               ),
             ),
           ),
@@ -136,63 +144,74 @@ class SellerActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = highlight
-        ? brandDark
+    final (bubble, iconColor) = highlight
+        ? (Colors.white.withValues(alpha: .14), accentLime)
         : icon == Icons.inventory_2_rounded
-            ? const Color(0xFFE4F1E9)
+            ? (const Color(0xFFE4F1E9), brandGreen)
             : icon == Icons.payments_rounded
-                ? const Color(0xFFF0F4D9)
-                : const Color(0xFFFCEDE4);
+                ? (const Color(0xFFF3F8DC), const Color(0xFF6B8A0E))
+                : (const Color(0xFFFFEEE6), const Color(0xFFC46A42));
     final foreground = highlight ? Colors.white : ink;
-    final iconColor = highlight ? accentLime : brandGreen;
+    final shape = BorderRadius.circular(22);
 
     return Semantics(
       button: true,
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(21),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 139),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(15, 14, 14, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: highlight
-                              ? Colors.white.withValues(alpha: .12)
-                              : Colors.white.withValues(alpha: .78),
-                          borderRadius: BorderRadius.circular(14),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: highlight ? null : Colors.white,
+          gradient: highlight ? brandGradient : null,
+          borderRadius: shape,
+          border: highlight ? null : Border.all(color: cardBorder),
+          boxShadow: softShadow,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 139),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: bubble,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Icon(icon, color: iconColor, size: 22),
                         ),
-                        child: Icon(icon, color: iconColor, size: 21),
-                      ),
-                      const Spacer(),
-                      Icon(Icons.arrow_outward_rounded, color: highlight ? Colors.white70 : brandGreen, size: 17),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: foreground, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.25),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: highlight ? const Color(0xFFC9DDD3) : muted, fontSize: 11, fontWeight: FontWeight.w600),
-                  ),
-                ],
+                        const Spacer(),
+                        Icon(
+                          Icons.arrow_outward_rounded,
+                          color: highlight ? Colors.white70 : muted,
+                          size: 17,
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: foreground, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.25),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: highlight ? const Color(0xFFC9DDD3) : muted, fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
