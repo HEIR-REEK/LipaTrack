@@ -22,7 +22,7 @@ class ReportsScreen extends StatelessWidget {
             tabs: [
               Tab(text: 'Sales'),
               Tab(text: 'Money owed'),
-              Tab(text: 'Stock'),
+              Tab(text: 'Products'),
               Tab(text: 'Items lent'),
               Tab(text: 'Payments'),
             ],
@@ -357,38 +357,28 @@ class _InventoryTab extends ConsumerStatefulWidget {
 }
 
 class _InventoryTabState extends ConsumerState<_InventoryTab> {
-  bool _lowOnly = false;
-
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(inventoryReportProvider(_lowOnly));
+    final async = ref.watch(inventoryReportProvider(false));
     return AsyncView(
       value: async,
-      onRetry: () => ref.invalidate(inventoryReportProvider(_lowOnly)),
+      onRetry: () => ref.invalidate(inventoryReportProvider(false)),
       builder: (report) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          FilterChip(
-            label: Text('Low stock only (${report.lowStockCount})'),
-            selected: _lowOnly,
-            onSelected: (value) => setState(() => _lowOnly = value),
-          ),
-          const SizedBox(height: 14),
           _TotalsCard(
             rows: [
               ('Products', '${report.productCount}'),
-              ('Low stock', '${report.lowStockCount}'),
-              ('Stock at cost', formatKsh(report.costValue)),
-              ('Stock at retail', formatKsh(report.retailValue)),
+              ('Price basis', 'Selling price per measurement'),
             ],
           ),
           const SizedBox(height: 16),
-          const SectionTitle('Stock balances'),
+          const SectionTitle('Product prices'),
           const SizedBox(height: 8),
           if (report.products.isEmpty)
             const SectionCard(
               child: Text(
-                'No products match this filter.',
+                'No products have been added yet.',
                 style: TextStyle(color: Color(0xFF637184)),
               ),
             )
@@ -409,24 +399,10 @@ class _InventoryTabState extends ConsumerState<_InventoryTab> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        '${report.products[i].category} · retail value '
-                        '${formatKsh(report.products[i].retailValue)}',
+                        '${report.products[i].category} · '
+                        '${formatKsh(report.products[i].price)} per ${report.products[i].unit}',
                       ),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${formatQuantity(report.products[i].quantity)} '
-                            '${report.products[i].unit}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (report.products[i].low)
-                            const StatusPill('Low', tone: PillTone.red),
-                        ],
-                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
                     ),
                   ],
                 ],

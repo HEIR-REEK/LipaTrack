@@ -65,8 +65,7 @@ class InsightsStore {
           'overdue_count': overdueCount,
         },
         'total_customers': await _count(txn, 'SELECT COUNT(*) FROM customers'),
-        'low_stock_count': await _count(txn,
-            'SELECT COUNT(*) FROM products WHERE stock_micros <= threshold_micros'),
+        'product_count': await _count(txn, 'SELECT COUNT(*) FROM products'),
         'items_out_count': quantityValue(
           borrowings.fold<int>(
             0,
@@ -85,8 +84,13 @@ class InsightsStore {
         await _generate(txn);
         return {
           'unread_count': await _unread(txn),
-          'notifications': await txn.query('notifications',
-              orderBy: 'created_at DESC, id DESC', limit: 100),
+          'notifications': await txn.query(
+            'notifications',
+            where: 'kind != ?',
+            whereArgs: ['LOW_STOCK'],
+            orderBy: 'created_at DESC, id DESC',
+            limit: 100,
+          ),
         };
       });
 
@@ -127,15 +131,6 @@ class InsightsStore {
           conflictAlgorithm: ConflictAlgorithm.ignore);
     }
 
-    for (final row in await _lowStock(txn)) {
-      final id = row['id'] as int;
-      final qty = qtyText(row['stock_micros'] as int);
-      final threshold = qtyText(row['threshold_micros'] as int);
-      final unit = row['unit'];
-      addAlert('LOW_STOCK', 'Low stock: ${row['name']}',
-          '$qty $unit remaining (threshold $threshold).', 'stock:$id:$day',
-          entityId: id);
-    }
     final overdueDebts = await txn.rawQuery('''
       SELECT d.id, d.original_cents - d.paid_cents AS balance, d.created_at, d.due_date, c.name
       FROM debts d JOIN customers c ON c.id = d.customer_id
@@ -209,13 +204,6 @@ class InsightsStore {
     await batch.commit(noResult: true);
   }
 
-  Future<List<Row>> _lowStock(DatabaseExecutor db) => db.rawQuery('''
-    SELECT p.id, p.name, p.category, p.stock_micros, p.threshold_micros, u.name AS unit
-    FROM products p JOIN units u ON u.id = p.unit_id
-    WHERE p.stock_micros <= p.threshold_micros
-    ORDER BY p.name COLLATE NOCASE, p.id
-  ''');
-
   Future<List<Row>> _outstandingBorrowings(DatabaseExecutor db) =>
       db.rawQuery('''
     WITH amounts AS (
@@ -254,7 +242,9 @@ String _midnight(DateTime date) =>
     timestamp(date.subtract(const Duration(hours: 3)));
 List<String> _range(DateTime date) =>
     [_midnight(date), _midnight(date.add(const Duration(days: 1)))];
-Future<int> _unread(DatabaseExecutor db) =>
-    _count(db, 'SELECT COUNT(*) FROM notifications WHERE read_at IS NULL');
+Future<int> _unread(DatabaseExecutor db) => _count(
+      db,
+      "SELECT COUNT(*) FROM notifications WHERE read_at IS NULL AND kind != 'LOW_STOCK'",
+    );
 Future<int> _count(DatabaseExecutor db, String sql) async =>
     Sqflite.firstIntValue(await db.rawQuery(sql)) ?? 0;

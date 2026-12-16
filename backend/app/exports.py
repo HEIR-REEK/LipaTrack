@@ -259,38 +259,14 @@ def _report_table(
     if report == "inventory":
         if role not in ("Owner", "Manager", "Storekeeper"):
             raise HTTPException(403, "Access denied")
-        data = inventory_report(db, ctx, low_stock_only=low_stock_only)
-        subtitle = (
-            f"{business_name} | Products: {data['totals']['product_count']} | "
-            f"Low stock: {data['totals']['low_stock_count']} | "
-            f"Cost: KSh {data['totals']['cost_value']} | Retail: KSh {data['totals']['retail_value']}"
-        )
-        headers = [
-            "Product",
-            "Category",
-            "Stock",
-            "Unit",
-            "Threshold",
-            "Cost (KSh)",
-            "Price (KSh)",
-            "Cost Value",
-            "Retail Value",
-        ]
+        data = inventory_report(db, ctx)
+        subtitle = f"{business_name} | Products: {data['totals']['product_count']}"
+        headers = ["Product", "Category", "Measurement", "Selling Price (KSh)"]
         rows = [
-            [
-                p["name"],
-                p["category"],
-                p["quantity"],
-                p["unit"],
-                p["threshold"],
-                p["cost"],
-                p["price"],
-                p["cost_value"],
-                p["retail_value"],
-            ]
+            [p["name"], p["category"], p["unit"], p["price"]]
             for p in data["products"]
         ]
-        return f"LipaTrack Inventory Report", subtitle, headers, rows
+        return "LipaTrack Products Report", subtitle, headers, rows
 
     if role not in ("Owner", "Manager"):
         raise HTTPException(403, "Access denied")

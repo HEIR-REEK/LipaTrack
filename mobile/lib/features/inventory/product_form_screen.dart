@@ -22,9 +22,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final TextEditingController _code;
   late final TextEditingController _description;
   late final TextEditingController _price;
-  late final TextEditingController _cost;
-  late final TextEditingController _threshold;
-  late final TextEditingController _quantity;
   String? _unit;
   bool _busy = false;
 
@@ -39,9 +36,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _code = TextEditingController(text: product?.code ?? '');
     _description = TextEditingController(text: product?.description ?? '');
     _price = TextEditingController(text: product?.price ?? '');
-    _cost = TextEditingController(text: product?.cost ?? '0');
-    _threshold = TextEditingController(text: product?.threshold ?? '0');
-    _quantity = TextEditingController(text: '0');
     _unit = product?.unit;
   }
 
@@ -52,9 +46,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _code.dispose();
     _description.dispose();
     _price.dispose();
-    _cost.dispose();
-    _threshold.dispose();
-    _quantity.dispose();
     super.dispose();
   }
 
@@ -65,16 +56,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     if (positive && parsed <= Decimal.zero) return 'Must be more than zero';
     if (!parsed.isInteger && parsed.scale > 2) {
       return 'Use at most 2 decimal places';
-    }
-    return null;
-  }
-
-  String? _validateQuantity(String? value, UnitOption? unit) {
-    final parsed = tryParseDecimal(value);
-    if (parsed == null) return 'Enter a valid quantity';
-    if (parsed < Decimal.zero) return 'Cannot be negative';
-    if (unit != null && !unit.decimals && !parsed.isInteger) {
-      return 'Use whole numbers for ${unit.name}';
     }
     return null;
   }
@@ -97,8 +78,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           code: _code.text.trim().isEmpty ? null : _code.text.trim(),
           description: _description.text.trim(),
           price: _price.text.trim(),
-          cost: _cost.text.trim(),
-          threshold: _threshold.text.trim(),
+          cost: '0',
+          threshold: '0',
         );
       } else {
         await createProduct(
@@ -108,10 +89,10 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           code: _code.text.trim().isEmpty ? null : _code.text.trim(),
           description: _description.text.trim(),
           price: _price.text.trim(),
-          cost: _cost.text.trim(),
-          threshold: _threshold.text.trim(),
+          cost: '0',
+          threshold: '0',
           unit: unit!.name,
-          quantity: _quantity.text.trim().isEmpty ? '0' : _quantity.text.trim(),
+          quantity: '0',
         );
       }
       if (!mounted) return;
@@ -135,7 +116,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('New unit'),
+          title: const Text('Add measurement'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -143,8 +124,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 TextField(
                   controller: name,
                   decoration: const InputDecoration(
-                    labelText: 'Unit name',
-                    hintText: 'e.g. sack',
+                    labelText: 'Measurement name',
+                    hintText: 'e.g. 2 kg pack',
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -168,8 +149,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [DecimalTextInputFormatter(decimalPlaces: 6)],
                   decoration: const InputDecoration(
-                    labelText: 'How many base units is 1 of this unit?',
-                    helperText: 'Example: 1 sack = 50 kg → 50',
+                    labelText: 'Amount per measurement',
+                    helperText: 'Example: 1 pack = 2 kg → enter 2',
                   ),
                 ),
                 SwitchListTile(
@@ -289,7 +270,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SectionTitle('Pricing'),
+                      const SectionTitle('Selling price'),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _price,
@@ -305,23 +286,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         validator: (value) =>
                             _validateMoney(value, positive: true),
                       ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _cost,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: [
-                          DecimalTextInputFormatter(decimalPlaces: 2),
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Purchase price (KSh)',
-                          prefixText: 'KSh ',
-                        ),
-                        validator: _validateMoney,
-                      ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Price changes are recorded in price history.',
+                        'This is the selling price for one selected measurement.',
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFF637184),
@@ -335,7 +302,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SectionTitle('Stock and units'),
+                      const SectionTitle('Measurement'),
                       const SizedBox(height: 12),
                       if (_editing)
                         TextFormField(
@@ -351,7 +318,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         DropdownButtonFormField<String>(
                           initialValue: selected?.name,
                           decoration: const InputDecoration(
-                            labelText: 'Selling unit',
+                              labelText: 'Price applies to',
                           ),
                           items: [
                             for (final unit in units)
@@ -373,41 +340,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                           child: TextButton.icon(
                             onPressed: () => _addCustomUnit(data),
                             icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Custom unit'),
+                            label: const Text('Add measurement'),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        TextFormField(
-                          controller: _quantity,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
+                        const SizedBox(height: 10),
+                        if (selected != null)
+                          Text(
+                            'Selling price applies to 1 ${selected.name} (${selected.factor} ${selected.base}).',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF637184)),
                           ),
-                          inputFormatters: [
-                            DecimalTextInputFormatter(decimalPlaces: 6),
-                          ],
-                          decoration: const InputDecoration(
-                            labelText: 'Opening stock (optional)',
-                          ),
-                          validator: (value) =>
-                              _validateQuantity(value ?? '0', selected),
-                        ),
                       ],
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _threshold,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: [
-                          DecimalTextInputFormatter(decimalPlaces: 6),
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Low-stock threshold',
-                          helperText:
-                              'Highlight this product at or below this quantity',
-                        ),
-                        validator: (value) =>
-                            _validateQuantity(value ?? '0', selected),
-                      ),
                     ],
                   ),
                 ),

@@ -155,10 +155,9 @@ class DashboardScreen extends ConsumerWidget {
                         const SizedBox(height: 10),
                         _PulseCard(
                           icon: Icons.storefront_rounded,
-                          title: 'Stock and products',
-                          value: summary.lowStockCount == 0 ? 'Looking good' : '${summary.lowStockCount} low',
-                          detail: summary.lowStockCount == 0 ? 'Review your product list' : 'Products to check today',
-                          warning: summary.lowStockCount > 0,
+                          title: 'Products',
+                          value: '${summary.productCount}',
+                          detail: 'View selling prices and measurements',
                           onTap: () => _open(context, InventoryScreen(accountRole: account.role)),
                         ),
                         if (account.canSell && (summary.overduePayments > 0 || summary.overdueReturns > 0)) ...[

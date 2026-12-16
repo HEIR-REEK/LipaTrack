@@ -186,6 +186,7 @@ class ReportProduct {
     required this.name,
     required this.category,
     required this.unit,
+    required this.price,
     required this.quantity,
     required this.threshold,
     required this.costValue,
@@ -197,6 +198,7 @@ class ReportProduct {
   final String name;
   final String category;
   final String unit;
+  final String price;
   final String quantity;
   final String threshold;
   final String costValue;
@@ -209,6 +211,7 @@ class ReportProduct {
       name: jsonString(json['name']),
       category: jsonString(json['category']),
       unit: jsonString(json['unit']),
+      price: jsonString(json['price'], '0'),
       quantity: jsonString(json['quantity'], '0'),
       threshold: jsonString(json['threshold'], '0'),
       costValue: jsonString(json['cost_value'], '0'),

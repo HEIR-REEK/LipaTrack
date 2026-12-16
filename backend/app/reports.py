@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from .dependencies import DB, current, require, write_limit
 from .models import (
-    Balance,
     Borrowing,
     Category,
     Customer,
@@ -40,21 +39,19 @@ InventoryViewer = Annotated[
 
 ALLOWED_NOTIFICATION_KINDS: dict[str, tuple[str, ...]] = {
     "Owner": (
-        "LOW_STOCK",
         "OVERDUE_DEBT",
         "OVERDUE_BORROWING",
         "NEW_REPAYMENT",
         "DAILY_SUMMARY",
     ),
     "Manager": (
-        "LOW_STOCK",
         "OVERDUE_DEBT",
         "OVERDUE_BORROWING",
         "NEW_REPAYMENT",
         "DAILY_SUMMARY",
     ),
     "Cashier": ("OVERDUE_DEBT", "OVERDUE_BORROWING", "NEW_REPAYMENT"),
-    "Storekeeper": ("LOW_STOCK",),
+    "Storekeeper": (),
 }
 
 
@@ -73,48 +70,6 @@ def _date_range(start: date | None, end: date | None) -> tuple[date, date]:
     if (end_date - start_date).days > 3660:
         raise HTTPException(422, "Date range cannot exceed 10 years")
     return start_date, end_date
-
-
-def _low_stock_products(db: Session, bid: UUID, limit: int | None = None) -> tuple[int, list[dict]]:
-    base = (
-        select(Product, Category.name, Unit.name, Balance.quantity)
-        .join(Category, Category.id == Product.category_id)
-        .join(Unit, Unit.id == Product.unit_id)
-        .join(Balance, Balance.product_id == Product.id)
-        .where(
-            Product.business_id == bid,
-            Category.business_id == bid,
-            Unit.business_id == bid,
-            Balance.business_id == bid,
-            Balance.quantity <= Product.threshold,
-        )
-        .order_by((Balance.quantity - Product.threshold), Product.name, Product.id)
-    )
-    count = (
-        db.scalar(
-            select(func.count(Product.id))
-            .join(Balance, Balance.product_id == Product.id)
-            .where(
-                Product.business_id == bid,
-                Balance.business_id == bid,
-                Balance.quantity <= Product.threshold,
-            )
-        )
-        or 0
-    )
-    q = base.limit(limit) if limit is not None else base
-    items = [
-        dict(
-            id=p.id,
-            name=p.name,
-            category=category,
-            quantity=str(qty),
-            threshold=str(p.threshold),
-            unit=unit,
-        )
-        for p, category, unit, qty in db.execute(q)
-    ]
-    return int(count), items
 
 
 def _unreturned_borrowings(db: Session, bid: UUID, today: date) -> list[dict]:
@@ -248,7 +203,6 @@ def dashboard(db: DB, ctx: Reader):
     today = today_nairobi()
     allowed_kinds = ALLOWED_NOTIFICATION_KINDS[role]
 
-    low_stock_count, low_stock_products = _low_stock_products(db, bid, limit=10)
     unread_notifications = (
         db.scalar(
             select(func.count(Notification.id)).where(
@@ -264,8 +218,6 @@ def dashboard(db: DB, ctx: Reader):
         date=today.isoformat(),
         business=business.name,
         role=role,
-        low_stock_count=low_stock_count,
-        low_stock_products=low_stock_products,
         unread_notifications=int(unread_notifications),
     )
 
@@ -497,62 +449,30 @@ def inventory_report(
     low_stock_only: bool = False,
 ):
     bid = ctx[1].id
-    q = (
-        select(Product, Category.name, Unit.name, Balance.quantity)
+    rows = db.execute(
+        select(Product, Category.name, Unit.name)
         .join(Category, Category.id == Product.category_id)
         .join(Unit, Unit.id == Product.unit_id)
-        .join(Balance, Balance.product_id == Product.id)
         .where(
             Product.business_id == bid,
             Category.business_id == bid,
             Unit.business_id == bid,
-            Balance.business_id == bid,
         )
         .order_by(Product.name, Product.id)
-    )
-    rows = db.execute(q).all()
-    products = []
-    total_cost = Decimal("0.00")
-    total_retail = Decimal("0.00")
-    low_count = 0
-    with localcontext() as c:
-        c.prec = 40
-        for p, category, unit, qty in rows:
-            is_low = qty <= p.threshold
-            if is_low:
-                low_count += 1
-            cost_val = (qty * p.cost).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            retail_val = (qty * p.price).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
-            total_cost += cost_val
-            total_retail += retail_val
-            if low_stock_only and not is_low:
-                continue
-            products.append(
-                dict(
-                    id=p.id,
-                    name=p.name,
-                    category=category,
-                    code=p.code,
-                    unit=unit,
-                    quantity=str(qty),
-                    threshold=str(p.threshold),
-                    cost=money_str(p.cost),
-                    price=money_str(p.price),
-                    cost_value=money_str(cost_val),
-                    retail_value=money_str(retail_val),
-                    low=is_low,
-                )
-            )
+    ).all()
     return dict(
-        totals=dict(
-            product_count=len(rows),
-            low_stock_count=low_count,
-            cost_value=money_str(total_cost),
-            retail_value=money_str(total_retail),
-        ),
-        products=products,
+        totals=dict(product_count=len(rows)),
+        products=[
+            dict(
+                id=product.id,
+                name=product.name,
+                category=category,
+                code=product.code,
+                unit=unit,
+                price=money_str(product.price),
+            )
+            for product, category, unit in rows
+        ],
     )
 
 

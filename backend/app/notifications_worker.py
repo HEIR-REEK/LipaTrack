@@ -18,7 +18,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .models import (
-    Balance,
     Borrowing,
     Business,
     Customer,
@@ -27,9 +26,7 @@ from .models import (
     LendingItem,
     Notification,
     Payment,
-    Product,
     Sale,
-    Unit,
     engine,
 )
 
@@ -50,11 +47,6 @@ def format_ksh(value: Decimal) -> str:
     with localcontext() as ctx:
         ctx.prec = 32
         return f"KSh {format(value.quantize(Decimal('0.01')), ',.2f')}"
-
-
-def format_qty(value: Decimal) -> str:
-    normalized = value.normalize()
-    return format(normalized, "f")
 
 
 def _insert_notification(
@@ -82,37 +74,6 @@ def _insert_notification(
         .returning(Notification.id)
     )
     return inserted is not None
-
-
-def _generate_low_stock(db: Session, bid: UUID, ref_date: date) -> int:
-    rows = db.execute(
-        select(Product, Balance.quantity, Unit.name)
-        .join(Balance, Balance.product_id == Product.id)
-        .join(Unit, Unit.id == Product.unit_id)
-        .where(
-            Product.business_id == bid,
-            Balance.business_id == bid,
-            Unit.business_id == bid,
-            Balance.quantity <= Product.threshold,
-        )
-        .order_by(Product.name, Product.id)
-    )
-    created = 0
-    for product, qty, unit_name in rows:
-        if _insert_notification(
-            db,
-            bid,
-            "LOW_STOCK",
-            f"Low stock: {product.name}",
-            (
-                f"{format_qty(qty)} {unit_name} remaining "
-                f"(threshold {format_qty(product.threshold)} {unit_name})."
-            ),
-            f"low_stock:{product.id}:{ref_date.isoformat()}",
-            product.id,
-        ):
-            created += 1
-    return created
 
 
 def _generate_overdue_debts(db: Session, bid: UUID, ref_date: date) -> int:
@@ -265,7 +226,6 @@ def generate_for_business(
     """Generate all deduplicated notifications for one business (caller commits)."""
     target = ref_date or today_nairobi()
     counts = {
-        "low_stock": _generate_low_stock(db, bid, target),
         "overdue_debts": _generate_overdue_debts(db, bid, target),
         "overdue_borrowings": _generate_overdue_borrowings(db, bid, target),
         "daily_summary": _generate_daily_summary(db, bid, target),

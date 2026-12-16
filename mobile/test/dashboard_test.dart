@@ -54,7 +54,7 @@ Future<void> _pumpHome(WidgetTester tester,
             overduePayments: 2,
             itemsOut: 1,
             overdueReturns: 1,
-            lowStockCount: 0,
+            productCount: 4,
           )),
       notificationsProvider.overrideWith((_) async =>
           const NotificationsPage(unreadCount: 0, notifications: [])),
@@ -132,7 +132,7 @@ void main() {
       'Record a return',
       'Money people owe you',
       '2 payments overdue',
-      'Stock and products'
+      'Products'
     ]) {
       await tester.scrollUntilVisible(find.text(label), 150,
           scrollable: scroll);

@@ -112,25 +112,7 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
                                 '${product.category} · ${formatKsh(product.price)} '
                                 'per ${product.unit}',
                               ),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    formatQuantity(product.quantity),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Text(
-                                    product.unit,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF637184),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded),
                             ),
                           );
                         },

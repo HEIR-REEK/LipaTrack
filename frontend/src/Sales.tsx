@@ -11,7 +11,6 @@ type Product = {
   id: string;
   name: string;
   price: string;
-  quantity: string;
   unit: string;
   code: string | null;
 };
@@ -420,20 +419,15 @@ export function Sales({ page }: { page: string }) {
                         >
                           <option value="">Choose product</option>
                           {stock.products.map((p) => (
-                            <option
-                              key={p.id}
-                              value={p.id}
-                              disabled={!new D(p.quantity).gt(0)}
-                            >
-                              {p.name} {p.code} · {money(p.price)} / {p.unit} ·{" "}
-                              {new D(p.quantity).toString()} available
+                            <option key={p.id} value={p.id}>
+                              {p.name} {p.code} · {money(p.price)} / {p.unit}
                             </option>
                           ))}
                         </select>
                       </label>
                     ) : (
                       <Link to="/inventory">
-                        Add stock in inventory first →
+                        Add products in the product list first →
                       </Link>
                     )}
                   </>

@@ -29,7 +29,6 @@ export function Reports() {
 
   const [debtStatus, setDebtStatus] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(false);
-  const [lowOnly, setLowOnly] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [customers, setCustomers] = useState<{ id: string; name: string }[]>(
     [],
@@ -70,9 +69,7 @@ export function Reports() {
         if (overdueOnly) q.set("overdue_only", "true");
         setDebtsData(await fetchJson(`reports/debts?${q}`));
       } else if (currentTab === "inventory" && role !== "Cashier") {
-        const q = new URLSearchParams();
-        if (lowOnly) q.set("low_stock_only", "true");
-        setInventoryData(await fetchJson(`reports/inventory?${q}`));
+        setInventoryData(await fetchJson("reports/inventory"));
       } else if (
         currentTab === "borrowings" &&
         role !== "Storekeeper" &&
@@ -144,8 +141,6 @@ export function Reports() {
     } else if (tab === "debts") {
       if (debtStatus) q.set("status", debtStatus);
       if (overdueOnly) q.set("overdue_only", "true");
-    } else if (tab === "inventory") {
-      if (lowOnly) q.set("low_stock_only", "true");
     } else if (tab === "repayments") {
       q.set("start", start);
       q.set("end", end);
@@ -238,7 +233,7 @@ export function Reports() {
                   aria-selected={tab === "inventory"}
                   onClick={() => switchTab("inventory")}
                 >
-                  Inventory
+                  Products
                 </button>
               )}
               {isManager && (
@@ -506,48 +501,16 @@ export function Reports() {
               <>
                 {inventoryData && (
                   <div className="kpis">
-                    <div className="kpi">
+                    <div className="kpi hero">
                       <div className="label">Products</div>
                       <div className="value">
                         {inventoryData.totals.product_count}
                       </div>
-                    </div>
-                    <div
-                      className={`kpi ${inventoryData.totals.low_stock_count > 0 ? "warn" : ""}`}
-                    >
-                      <div className="label">Low stock</div>
-                      <div className="value">
-                        {inventoryData.totals.low_stock_count}
-                      </div>
-                    </div>
-                    <div className="kpi">
-                      <div className="label">Cost value</div>
-                      <div className="value">
-                        {formatKsh(inventoryData.totals.cost_value)}
-                      </div>
-                    </div>
-                    <div className="kpi hero">
-                      <div className="label">Retail value</div>
-                      <div className="value">
-                        {formatKsh(inventoryData.totals.retail_value)}
-                      </div>
+                      <div className="sub">Priced by measurement</div>
                     </div>
                   </div>
                 )}
                 <div className="sheet">
-                  <form className="filters" onSubmit={applyFilters}>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={lowOnly}
-                        onChange={(e) => setLowOnly(e.target.checked)}
-                      />
-                      Low stock only
-                    </label>
-                    <button type="submit" className="green">
-                      Apply
-                    </button>
-                  </form>
                   {loading ? (
                     <div className="empty">Loading…</div>
                   ) : !inventoryData?.products?.length ? (
@@ -559,31 +522,17 @@ export function Reports() {
                           <tr>
                             <th>Product</th>
                             <th>Category</th>
-                            <th className="num">Stock</th>
-                            <th className="num">Threshold</th>
-                            <th className="num">Cost value</th>
-                            <th className="num">Retail value</th>
+                            <th>Measurement</th>
+                            <th className="num">Selling price</th>
                           </tr>
                         </thead>
                         <tbody>
                           {inventoryData.products.map((p: any) => (
-                            <tr key={p.id} className={p.low ? "warn" : ""}>
-                              <td>
-                                <strong>{p.name}</strong>
-                              </td>
+                            <tr key={p.id}>
+                              <td><strong>{p.name}</strong></td>
                               <td>{p.category}</td>
-                              <td className="num">
-                                {p.quantity} {p.unit}
-                              </td>
-                              <td className="num">
-                                {p.threshold} {p.unit}
-                              </td>
-                              <td className="num">
-                                {formatKsh(p.cost_value)}
-                              </td>
-                              <td className="num">
-                                <strong>{formatKsh(p.retail_value)}</strong>
-                              </td>
+                              <td>{p.unit}</td>
+                              <td className="num"><strong>{formatKsh(p.price)} / {p.unit}</strong></td>
                             </tr>
                           ))}
                         </tbody>

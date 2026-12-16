@@ -36,7 +36,7 @@ export function AppNavigation({ children, page, offlineBar }: Props) {
     page.startsWith("customers") ? "Customers" :
     page.startsWith("debts") ? "Debts & payments" :
     page === "borrowings" ? "Borrowed items" :
-    page === "inventory" ? "Inventory" :
+    page === "inventory" ? "Products" :
     page === "sales" ? "Sales" :
     page === "reports" ? "Reports" :
     page === "notifications" ? "Notifications" :
@@ -45,7 +45,7 @@ export function AppNavigation({ children, page, offlineBar }: Props) {
   const primaryItems = [
     { to: "/", label: "Overview", icon: House, show: true, end: true },
     { to: "/customers", label: "Customers", icon: UsersRound, show: canSell },
-    { to: "/inventory", label: "Inventory", icon: Package, show: role !== "Cashier" },
+    { to: "/inventory", label: "Products", icon: Package, show: role !== "Cashier" },
     { to: "/sales", label: "Sales", icon: ShoppingBag, show: canSell },
     { to: "/debts", label: "Debts & payments", icon: WalletCards, show: canSell },
     { to: "/borrowings", label: "Borrowed items", icon: Boxes, show: manager },
@@ -125,9 +125,9 @@ export function AppNavigation({ children, page, offlineBar }: Props) {
 
       <nav className="app-mobile-nav" aria-label="Mobile navigation">
         <NavLink to="/" end className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><House size={20} /><span>Home</span></NavLink>
-        {canSell ? <NavLink to="/customers" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><UsersRound size={20} /><span>People</span></NavLink> : <NavLink to="/inventory" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><Package size={20} /><span>Stock</span></NavLink>}
+        {canSell ? <NavLink to="/customers" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><UsersRound size={20} /><span>People</span></NavLink> : <NavLink to="/inventory" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><Package size={20} /><span>Products</span></NavLink>}
         {canSell ? <NavLink to="/transaction" className="app-mobile-add"><span><Plus size={23} /></span><small>Add</small></NavLink> : <NavLink to="/inventory" className="app-mobile-add"><span><Package size={21} /></span><small>Stock</small></NavLink>}
-        {role !== "Cashier" && role !== "Storekeeper" ? <NavLink to="/inventory" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><Package size={20} /><span>Stock</span></NavLink> : canSell ? <NavLink to="/sales" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><ShoppingBag size={20} /><span>Sales</span></NavLink> : <NavLink to="/notifications" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><Bell size={20} /><span>Alerts</span></NavLink>}
+        {role !== "Cashier" && role !== "Storekeeper" ? <NavLink to="/inventory" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><Package size={20} /><span>Products</span></NavLink> : canSell ? <NavLink to="/sales" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><ShoppingBag size={20} /><span>Sales</span></NavLink> : <NavLink to="/notifications" className={({ isActive }) => "app-mobile-link" + (isActive ? " active" : "")}><Bell size={20} /><span>Alerts</span></NavLink>}
         <button className="app-mobile-link" onClick={() => setMenuOpen(true)}><Menu size={20} /><span>More</span></button>
       </nav>
 

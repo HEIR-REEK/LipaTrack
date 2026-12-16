@@ -36,13 +36,13 @@ class Details(Input):
     code: str | None = Field(default=None, max_length=100)
     description: str = Field(default="", max_length=1000)
     price: Money = Field(gt=0)
-    cost: Money
-    threshold: Amount = Field(ge=0)
+    cost: Money = Decimal('0.00')  # Kept for older clients; new forms do not collect it.
+    threshold: Amount = Field(default=Decimal('0'), ge=0)
 
 
 class NewProduct(Details):
     unit: Text
-    quantity: Amount = Field(ge=0)
+    quantity: Amount = Field(default=Decimal("0"), ge=0)
 
 
 class Change(Input):
@@ -93,8 +93,9 @@ def category(db, bid, name):
 def details(db, bid, data):
     return dict(
         **data.model_dump(
-            include={"name", "description", "price", "cost", "threshold"}
+            include={"name", "description", "price", "threshold"}
         ),
+        cost=Decimal("0.00"),
         code=data.code or None,
         category_id=category(db, bid, data.category),
     )
@@ -233,33 +234,27 @@ def adjust(data: Change, db: DB, ctx: Writer):
 
 def products(db, bid):
     rows = db.execute(
-        select(Product, Category.name, Unit.name, Balance.quantity)
+        select(Product, Category.name, Unit.name)
         .join(Category, Category.id == Product.category_id)
         .join(Unit, Unit.id == Product.unit_id)
-        .join(Balance, Balance.product_id == Product.id)
         .where(
             Product.business_id == bid,
             Category.business_id == bid,
             Unit.business_id == bid,
-            Balance.business_id == bid,
         )
         .order_by(Product.name, Product.id)
     )
     return [
         dict(
-            id=p.id,
-            name=p.name,
+            id=product.id,
+            name=product.name,
             category=category,
-            code=p.code,
-            description=p.description,
-            price=str(p.price),
-            cost=str(p.cost),
-            threshold=str(p.threshold),
-            quantity=str(q),
-            unit=u,
-            low=q <= p.threshold,
+            code=product.code,
+            description=product.description,
+            price=str(product.price),
+            unit=unit,
         )
-        for p, category, u, q in rows
+        for product, category, unit in rows
     ]
 
 

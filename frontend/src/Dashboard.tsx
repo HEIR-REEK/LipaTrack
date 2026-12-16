@@ -13,8 +13,6 @@ type DashboardData = {
   date: string;
   business: string;
   role: string;
-  low_stock_count: number;
-  low_stock_products: { id: string; name: string; category: string; quantity: string; threshold: string; unit: string }[];
   unread_notifications: number;
   sales_today?: { count: number; total: string; cash: string; credit: string };
   outstanding_debts?: { total: string; count: number; overdue_count: number };
@@ -29,7 +27,7 @@ type SalesReport = {
   totals: { sales_count: number; total: string; cash: string; credit: string };
   buckets: Bucket[];
 };
-type InventoryTotals = { product_count: number; low_stock_count: number; cost_value: string; retail_value: string };
+type InventoryTotals = { product_count: number };
 type Repayment = { id: string; customer_name: string; amount: string; method: string; created_at: string };
 
 const roleCanReport = (role: string) => role === "Owner" || role === "Manager";
@@ -61,6 +59,7 @@ export function Dashboard() {
   const [account, setAccount] = useState<Account>();
   const [summary, setSummary] = useState<DashboardData>();
   const [inventory, setInventory] = useState<InventoryTotals>();
+  const [productCount, setProductCount] = useState<number>();
   const [repayments, setRepayments] = useState<Repayment[]>([]);
   const [error, setError] = useState("");
   const [metricsError, setMetricsError] = useState("");
@@ -93,6 +92,8 @@ export function Dashboard() {
         return;
       }
       setSummary(dashboard.data);
+      const products = await apiRequest("inventory");
+      if (live && products.ok) setProductCount(products.data?.products?.length ?? 0);
     }).catch(() => {
       if (live) setError("Could not load your business. Check your connection and try again.");
     });
@@ -131,7 +132,7 @@ export function Dashboard() {
       apiRequest("reports/repayments?" + params.toString()),
     ]).then(([stockResult, repaymentsResult]) => {
       if (!live) return;
-      if (stockResult.ok) setInventory(stockResult.data?.totals);
+      if (stockResult.ok) setInventory({ product_count: stockResult.data?.totals?.product_count ?? 0 });
       if (repaymentsResult.ok) setRepayments((repaymentsResult.data?.repayments || []).slice(0, 4));
     }).catch(() => undefined);
     return () => { live = false; };
@@ -248,9 +249,8 @@ export function Dashboard() {
               </section>
 
               <section className="dash-panel dash-inventory-panel">
-                <div className="dash-panel-heading"><div><span className="dash-eyebrow">STOCK HEALTH</span><h2>Inventory overview</h2></div><button className="dash-text-link" onClick={() => navigate("/inventory")}>View inventory <ArrowRight size={15}/></button></div>
-                {manager && inventory ? <div className="dash-inventory-metrics"><div><span>Products</span><strong>{inventory.product_count}</strong></div><div><span>Retail stock value</span><strong>{formatKsh(inventory.retail_value)}</strong></div><div className={inventory.low_stock_count > 0 ? "alert" : ""}><span>Low stock</span><strong>{inventory.low_stock_count}</strong></div></div> : <div className="dash-inventory-metrics"><div><span>Products to check</span><strong>{summary.low_stock_count}</strong></div></div>}
-                {summary.low_stock_products.length > 0 ? <div className="dash-low-stock-list">{summary.low_stock_products.slice(0, 3).map((product) => <div className="dash-stock-row" key={product.id}><span className="dash-stock-icon"><Boxes size={16}/></span><span><strong>{product.name}</strong><small>{product.category}</small></span><b>{product.quantity} / {product.threshold} {product.unit}</b></div>)}</div> : <div className="dash-subtle-empty"><span className="stock-good-dot"/>Everything is above its low-stock threshold.</div>}
+                <div className="dash-panel-heading"><div><span className="dash-eyebrow">PRODUCT CATALOG</span><h2>Products</h2></div><button className="dash-text-link" onClick={() => navigate("/inventory")}>View products <ArrowRight size={15}/></button></div>
+                <div className="dash-inventory-metrics"><div><span>Products with prices</span><strong>{inventory?.product_count ?? productCount ?? "—"}</strong></div></div><div className="dash-subtle-empty">Each selling price is set for its selected measurement.</div>
               </section>
             </div>
 
@@ -271,8 +271,8 @@ export function Dashboard() {
 
         {!canSell && (
           <section className="dash-section-grid">
-            <div className="dash-panel"><div className="dash-panel-heading"><div><span className="dash-eyebrow">STOCK HEALTH</span><h2>Inventory overview</h2></div><button className="dash-text-link" onClick={() => navigate("/inventory")}>View inventory <ArrowRight size={15}/></button></div><div className="dash-inventory-metrics"><div className={(summary.low_stock_count > 0 ? "alert" : "")}><span>Products needing attention</span><strong>{summary.low_stock_count}</strong></div></div>{summary.low_stock_products.length === 0 ? <div className="dash-subtle-empty">Everything is above its low-stock threshold.</div> : summary.low_stock_products.map((product) => <div className="dash-stock-row" key={product.id}><span className="dash-stock-icon"><Boxes size={16}/></span><span><strong>{product.name}</strong><small>{product.category}</small></span><b>{product.quantity} / {product.threshold} {product.unit}</b></div>)}</div>
-            <div className="dash-panel"><div className="dash-panel-heading"><div><span className="dash-eyebrow">STOCK SHORTCUT</span><h2>Quick stock actions</h2></div></div><button className="dash-stock-action" onClick={() => navigate("/inventory")}><PackageIcon/>Open inventory<ArrowRight size={16}/></button></div>
+            <div className="dash-panel"><div className="dash-panel-heading"><div><span className="dash-eyebrow">PRODUCT CATALOG</span><h2>Products</h2></div><button className="dash-text-link" onClick={() => navigate("/inventory")}>View products <ArrowRight size={15}/></button></div><div className="dash-inventory-metrics"><div><span>Products with prices</span><strong>{productCount ?? "—"}</strong></div></div><div className="dash-subtle-empty">Your product list and measurement based prices are ready to view.</div></div>
+            <div className="dash-panel"><div className="dash-panel-heading"><div><span className="dash-eyebrow">PRODUCT SHORTCUT</span><h2>Manage products</h2></div></div><button className="dash-stock-action" onClick={() => navigate("/inventory")}><PackageIcon/>Open product list<ArrowRight size={16}/></button></div>
           </section>
         )}
 

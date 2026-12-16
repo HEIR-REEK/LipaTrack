@@ -77,11 +77,6 @@ class InventoryStore {
               {
                 ...row,
                 'price': moneyText(row['price_cents'] as int),
-                'cost': moneyText(row['cost_cents'] as int),
-                'threshold': qtyText(row['threshold_micros'] as int),
-                'quantity': qtyText(row['stock_micros'] as int),
-                'low': (row['stock_micros'] as int) <=
-                    (row['threshold_micros'] as int),
               },
           ],
           'units': [
@@ -213,7 +208,6 @@ class InventoryStore {
     if (lineCents > BigInt.from(maxStoredUnits)) {
       throw const LocalDataException('The sale line amount is too large.');
     }
-    await _change(txn, product, -stockQuantity, 'SALE');
     return {
       'product_id': productId,
       'name': product['name'],

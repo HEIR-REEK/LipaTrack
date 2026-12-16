@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .dependencies import DB, require, write_limit
-from .inventory import Input, Amount, Money, Text, locked, unit_for, record
+from .inventory import Input, Amount, Money, Text, locked, unit_for
 from .models import Audit, Customer, Sale, SaleItem, Debt
 from .algorithms.sales import calculate
 
@@ -158,12 +158,11 @@ def sell(
     total = Decimal("0.00")
     # Every cart locks products in UUID order to avoid deadlocks. Keep original display order.
     for pos, line in sorted(enumerate(data.items), key=lambda pair: pair[1].product_id):
-        p, balance, target = locked(db, bid, line.product_id)
+        p, _, target = locked(db, bid, line.product_id)
         if line.expected_price is not None and p.price != line.expected_price:
             raise HTTPException(409, "Price changed. Reload and review the cart.")
         source = unit_for(db, bid, line.unit)
         qty, amount = calculate(line.quantity, source, target, p.price)
-        record(db, p, balance, user.id, -qty, "sale", str(sid))
         total += amount
         lines.append(
             SaleItem(

@@ -55,6 +55,15 @@
 .inv .row > div:first-child {
   width: 24%;
 }
+.inv .product-count { color: #71827b; font-size: 12px; font-weight: 700; }
+.inv .product-row { gap: 18px; }
+.inv .product-row > div:first-child { width: auto; flex: 1; }
+.inv .product-price { display: flex; min-width: 130px; flex-direction: column; align-items: flex-end; gap: 4px; color: #173f32; }
+.inv .product-price strong { font-size: 14px; }
+.inv .product-price span { color: #7c8982; font-size: 11px; }
+.inv .measurement-note { color: #738078; font-size: 12px; line-height: 1.45; }
+.inv label.check { display: flex; align-items: center; gap: 9px; }
+.inv label.check input { flex: none; width: 18px; height: 18px; margin: 0; }
 .inv .muted,
 .inv .search {
   color: #677581;

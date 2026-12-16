@@ -14,7 +14,7 @@ class DashboardData {
     required this.overduePayments,
     required this.itemsOut,
     required this.overdueReturns,
-    required this.lowStockCount,
+    required this.productCount,
   });
 
   final String salesTotal;
@@ -24,7 +24,7 @@ class DashboardData {
   final int overduePayments;
   final num itemsOut;
   final int overdueReturns;
-  final int lowStockCount;
+  final int productCount;
 
   factory DashboardData.fromJson(Map<String, dynamic> json) {
     final sales = jsonMap(json['sales_today']);
@@ -37,7 +37,7 @@ class DashboardData {
       overduePayments: jsonInt(debts['overdue_count']),
       itemsOut: jsonNum(json['items_out_count']),
       overdueReturns: jsonInt(json['overdue_borrowings_count']),
-      lowStockCount: jsonInt(json['low_stock_count']),
+      productCount: jsonInt(json['product_count']),
     );
   }
 }
